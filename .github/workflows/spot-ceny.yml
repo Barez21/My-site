@@ -5,6 +5,11 @@ on:
     - cron: '17 13 * * *'      # denně kolem 14:17 našeho času, denní trh na zítřek už je zveřejněný
   workflow_dispatch:            # ruční spuštění (první naplnění dat za 2 roky)
 
+# Nikdy nepouštět dva běhy naráz – druhý počká, až první dokončí push.
+concurrency:
+  group: spot-ceny
+  cancel-in-progress: false
+
 jobs:
   stahnout:
     runs-on: ubuntu-latest
@@ -13,18 +18,27 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main               # i při „Re-run" vzít aktuální main, ne starý commit z původního běhu
         env:
           FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
-      - name: Stáhnout data
-        run: python3 .github/scripts/stahni_spot.py --dny 730 --slozka FFY-tools/data
-
-      - name: Commit
+      - name: Stáhnout data a commitnout
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add FFY-tools/data
-          git diff --staged --quiet && exit 0
-          git commit -m "auto: spotové ceny $(date +%Y-%m-%d)"
-          git pull --rebase origin main
-          git push
+          # Data jsou generovaná, takže při souběhu je neslučujeme: vezmeme čerstvý main,
+          # skript doplní jen chybějící/poslední dny a zkusíme push znovu.
+          for pokus in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            python3 .github/scripts/stahni_spot.py --dny 730 --slozka FFY-tools/data
+            git add FFY-tools/data
+            if git diff --staged --quiet; then echo "Žádná nová data."; exit 0; fi
+            git commit -m "auto: spotové ceny $(TZ=Europe/Prague date +%Y-%m-%d)"
+            if git push origin HEAD:main; then exit 0; fi
+            echo "Push selhal (main se mezitím posunul), pokus $pokus – opakuji."
+            sleep $((pokus * 10))
+          done
+          echo "Push se nepodařil ani po 5 pokusech." >&2
+          exit 1
