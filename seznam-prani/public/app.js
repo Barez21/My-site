@@ -124,10 +124,10 @@ function tree(){
   const ml=memberList();
   const claimed=list(S.items).filter(i=>i.owner!==S.me&&!i.removed&&claimsOf(i.id).length);
   const hs=[30,18,40,26,22,36,16,32,24,20,38,28];
-  // pořadí slotů tak, aby i pár ozdob bylo rozprostřených po celém stromku
-  const ORDER=[3,4,6,8,7,1,2,9,10,0,5,11];
-  const orns=ml.slice(0,FX.SLOTS.length).map((m,i)=>{const [x,y]=FX.SLOTS[ORDER[i]],me=m.id===S.me;
-    return`<button class="torn" style="left:${(x/6).toFixed(2)}%;top:${(y/7).toFixed(2)}%;--h:${hs[i]}px;--d:${(i*0.37%2).toFixed(2)}s" data-act="nav" data-v="${me?'mine':'person'}" data-id="${esc(m.id)}" aria-label="${me?'Můj seznam':'Přání pro '+esc(m.name)}"><span class="str"></span>${bauble(m.id,64)}<span class="ttag">${me?'ty':esc(m.name)}</span></button>`}).join('');
+  const pos=FX.slots(Math.min(ml.length,21));
+  const size=ml.length<=4?13.5:ml.length<=8?12:ml.length<=13?10.5:9;
+  const orns=ml.slice(0,pos.length).map((m,i)=>{const [x,y]=pos[i],me=m.id===S.me;
+    return`<button class="torn" style="left:${(x/6).toFixed(2)}%;top:${((y-34)/7).toFixed(2)}%;width:${size}%;--d:${(i*0.37%2).toFixed(2)}s;--c:${col(m.color)}" data-act="nav" data-v="${me?'mine':'person'}" data-id="${esc(m.id)}" aria-label="${me?'Můj seznam':'Přání pro '+esc(m.name)}"><span class="str"></span><span class="halo"></span>${bauble(m.id,64)}<span class="ttag">${me?'ty':esc(m.name)}</span></button>`}).join('');
   const n=claimed.length;
   return`<div class="tree"><div class="tree-stage">${FX.treeSvg()}${orns}<div class="under">${FX.giftsSvg(claimed.map(i=>col(S.members[i.owner]?.color)))}</div></div>
     <p class="tree-cap hand">${n?`Pod stromečkem ${n===1?'je':n<5?'jsou':'je'} už ${n} ${plural(n,'dárek','dárky','dárků')}`:'Pod stromečkem je zatím prázdno'}</p></div>`;

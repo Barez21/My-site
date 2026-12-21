@@ -83,38 +83,69 @@ window.FX = (() => {
   }
 
   /* ---------- strom ---------- */
-  const SLOTS = [[300, 178], [232, 292], [370, 288], [300, 340], [178, 414], [300, 436], [424, 420], [236, 512], [366, 516], [132, 538], [470, 536], [300, 556]];
-  const lights = (path, n, seed) => { let h = ''; for (let i = 0; i < n; i++) { const t = (i + .5) / n; h += `<circle class="bulb b${(i + seed) % 4}" r="6.5" cx="${path(t)[0].toFixed(1)}" cy="${path(t)[1].toFixed(1)}"/>`; } return h; };
-  const swag = (x1, y1, x2, y2, sag) => t => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + Math.sin(Math.PI * t) * sag];
-  function treeSvg() {
-    const tiers = [[70, 215, 112], [150, 335, 178], [255, 465, 238], [370, 590, 290]];
-    let tierSvg = '';
-    tiers.forEach(([top, bot, hw], i) => {
-      const L = 300 - hw, R = 300 + hw, w = hw / 3;
-      const scallop = `Q${R - w * .5} ${bot + 16} ${R - w} ${bot} Q${R - w * 1.5} ${bot + 16} ${R - w * 2} ${bot} Q${300} ${bot + 18} ${L + w * 2} ${bot} Q${L + w * 1.5} ${bot + 16} ${L + w} ${bot} Q${L + w * .5} ${bot + 16} ${L} ${bot}`;
-      tierSvg += `<path d="M300 ${top} L${R} ${bot} ${scallop} Z" fill="url(#tg${i % 2})"/>`;
-      tierSvg += `<path d="M${R} ${bot} ${scallop}" fill="none" stroke="#f4f8f5" stroke-width="9" stroke-linecap="round" opacity=".92"/>`;
-      tierSvg += `<path d="M300 ${top + 6} L${R - 10} ${bot - 4}" stroke="#ffffff" stroke-opacity=".06" stroke-width="18"/>`;
+  // jednoduchý deterministický generátor, aby strom i dárky vypadaly pokaždé stejně
+  const rnd = (i) => { const x = Math.sin(i * 999.13) * 10000; return x - Math.floor(x); };
+
+  /* Tvar stromu: vrchol 300/70, spodní větve kolem y=592 */
+  const APEX = 70, BASE = 592;
+  const halfW = (y) => 34 + (y - 100) / (BASE - 100) * 246;   // poloviční šířka koruny v dané výšce
+
+  /* Rozmístění ozdob: řady jako trojúhelník (1, 2, 3, …), dolní řady širší */
+  function slots(n) {
+    if (!n) return [];
+    const R = Math.ceil((Math.sqrt(8 * n + 1) - 1) / 2);
+    const rows = Array.from({ length: R }, (_, i) => i + 1);
+    let extra = rows.reduce((a, b) => a + b, 0) - n;
+    for (let i = 0; extra > 0; i = (i + 1) % R) if (rows[i] > 0) { rows[i]--; extra--; }
+    const used = rows.filter(c => c > 0);
+    const span = Math.min(320, 150 * (used.length - 1)), y0 = 385 - span / 2 + (used.length > 3 ? 0 : 10), y1 = y0 + span;
+    const out = [];
+    used.forEach((c, r) => {
+      const y = used.length === 1 ? y0 : y0 + (y1 - y0) * r / (used.length - 1);
+      const hw = halfW(y) * .84;
+      for (let k = 0; k < c; k++) {
+        const x = 300 - hw + 2 * hw * (k + .5) / c;
+        out.push([x + (rnd(r * 7 + k) - .5) * 10, y + (rnd(r * 13 + k) - .5) * 14]);
+      }
     });
-    const g1 = swag(236, 190, 372, 205, 22), g2 = swag(170, 300, 430, 318, 34), g3 = swag(118, 420, 482, 440, 42), g4 = swag(80, 545, 520, 560, 40);
-    const gl = (f) => { let d = ''; for (let i = 0; i <= 20; i++) { const [x, y] = f(i / 20); d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return `<path d="${d}" fill="none" stroke="#e2ae45" stroke-width="2.5" opacity=".75"/>`; };
-    return `<svg class="tree-svg" viewBox="0 0 600 700" aria-hidden="true">
+    return out;
+  }
+
+  /* Strom: namalovaný obrázek z jehliček (tree.webp) + živá světýlka a hvězda přes něj */
+  function treeSvg() {
+    // světýlka rozesetá v koruně, víc tam, kde je strom širší
+    const cols = ['#ffe2a6', '#ffe2a6', '#ffe2a6', '#ff6b5e', '#ffd56b', '#7ff0b0', '#86c8ff', '#ffe2a6'];
+    let lights = '', n = 0, k = 0;
+    while (n < 78 && k < 4000) {
+      k++;
+      const y = 112 + rnd(k * 3.1) * 470, hw = Math.min(halfW(y), (y - 72) * .5) * .82;
+      if (rnd(k * 7.7) > hw / 300) continue;
+      const x = 300 + (rnd(k * 5.3) * 2 - 1) * hw;
+      const c = cols[n % cols.length], r = 9 + rnd(k) * 5;
+      lights += `<g class="fl" style="--dl:${(rnd(k * 1.9) * 3).toFixed(2)}s;--du:${(2.2 + rnd(k * 2.3) * 2.4).toFixed(2)}s"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c}" opacity=".28" filter="url(#bl)"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.3" fill="#fffdf2"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.3" fill="none" stroke="${c}" stroke-width="1.6"/></g>`;
+      n++;
+    }
+    return `<svg class="tree-svg under-svg" viewBox="0 0 600 700" aria-hidden="true">
+      <defs><radialGradient id="skirt" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#d23a3f"/><stop offset="1" stop-color="#8f1a20"/></radialGradient></defs>
+      <ellipse cx="300" cy="672" rx="285" ry="22" fill="currentColor" opacity=".08"/>
+      <ellipse cx="300" cy="652" rx="232" ry="30" fill="url(#skirt)"/>
+      <ellipse cx="300" cy="652" rx="232" ry="30" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="1 13" stroke-linecap="round" opacity=".95"/>
+      <ellipse cx="300" cy="645" rx="46" ry="9" fill="#000" opacity=".28"/>
+    </svg>
+    <img class="tree-img" src="/tree.webp" alt="" width="600" height="700" decoding="async">
+    <svg class="tree-svg" viewBox="0 0 600 700" aria-hidden="true">
       <defs>
-        <linearGradient id="tg0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f7a55"/><stop offset="1" stop-color="#174a34"/></linearGradient>
-        <linearGradient id="tg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6f4d"/><stop offset="1" stop-color="#143f2d"/></linearGradient>
-        <radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
+        <filter id="bl" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+        <radialGradient id="starG" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#f6d27a"/><stop offset="1" stop-color="#c58e2c"/></radialGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".4" stop-color="#ffe08a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
       </defs>
-      <ellipse cx="300" cy="664" rx="270" ry="22" fill="currentColor" opacity=".08"/>
-      <rect x="272" y="575" width="56" height="62" rx="6" fill="#6b4126"/><rect x="272" y="575" width="56" height="14" fill="#4f2f1a"/>
-      ${tierSvg}
-      ${gl(g1)}${gl(g2)}${gl(g3)}${gl(g4)}
-      <g class="lights">${lights(g1, 6, 0)}${lights(g2, 9, 1)}${lights(g3, 12, 2)}${lights(g4, 14, 3)}</g>
-      <circle class="star-glow" cx="300" cy="50" r="70" fill="url(#glow)"/>
-      <path class="star" d="M300 12 L311 40 L341 42 L318 61 L326 90 L300 74 L274 90 L282 61 L259 42 L289 40Z" fill="#f6d27a" stroke="#c99436" stroke-width="3" stroke-linejoin="round"/>
+      <g class="lights">${lights}</g>
+      <circle class="star-glow" cx="300" cy="52" r="80" fill="url(#glow)"/>
+      <g class="rays" stroke="#ffe9a8" stroke-width="2" stroke-linecap="round" opacity=".55"><path d="M300 2v-16M300 102v16M250 52h-16M350 52h16M265 17l-11-11M335 17l11-11M265 87l-11 11M335 87l11 11"/></g>
+      <path class="star" d="M300 12 L312 41 L343 43 L319 63 L327 94 L300 77 L273 94 L281 63 L257 43 L288 41Z" fill="url(#starG)" stroke="#b9842a" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M300 24 L306 43 L300 62 L294 43Z" fill="#fff" opacity=".35"/>
     </svg>`;
   }
-  // jednoduchý deterministický generátor, aby dárky pod stromem neposkakovaly
-  const rnd = (i) => { const x = Math.sin(i * 999.13) * 10000; return x - Math.floor(x); };
   function giftsSvg(colors) {
     let h = '';
     colors.slice(0, 14).forEach((c, i) => {
@@ -157,5 +188,5 @@ window.FX = (() => {
       <path d="M128 100c14-4 18-18 10-26" stroke="#f0a04b" stroke-width="7" fill="none" stroke-linecap="round"/></svg>`,
   };
 
-  return { setSky, countdown, soundOn, toggleSound, bell, rustle, thud, unwrap, treeSvg, giftsSvg, SLOTS, ILL, reduced };
+  return { setSky, countdown, soundOn, toggleSound, bell, rustle, thud, unwrap, treeSvg, giftsSvg, slots, ILL, reduced };
 })();
