@@ -125,9 +125,9 @@ function tree(){
   const claimed=list(S.items).filter(i=>i.owner!==S.me&&!i.removed&&claimsOf(i.id).length);
   const hs=[30,18,40,26,22,36,16,32,24,20,38,28];
   const pos=FX.slots(Math.min(ml.length,21));
-  const size=ml.length<=4?13.5:ml.length<=8?12:ml.length<=13?10.5:9;
+  const size=ml.length<=4?13.5:ml.length<=6?12:ml.length<=9?10.5:ml.length<=13?9.5:8.5;
   const orns=ml.slice(0,pos.length).map((m,i)=>{const [x,y]=pos[i],me=m.id===S.me;
-    return`<button class="torn" style="left:${(x/6).toFixed(2)}%;top:${((y-34)/7).toFixed(2)}%;width:${size}%;--d:${(i*0.37%2).toFixed(2)}s;--c:${col(m.color)}" data-act="nav" data-v="${me?'mine':'person'}" data-id="${esc(m.id)}" aria-label="${me?'Můj seznam':'Přání pro '+esc(m.name)}"><span class="str"></span><span class="halo"></span>${bauble(m.id,64)}<span class="ttag">${me?'ty':esc(m.name)}</span></button>`}).join('');
+    return`<button class="torn" style="left:${(x/6).toFixed(2)}%;top:${((y-34)/7).toFixed(2)}%;width:${size}%;--d:${(i*0.37%2).toFixed(2)}s;--c:${col(m.color)}" data-act="nav" data-v="${me?'mine':'person'}" data-id="${esc(m.id)}" aria-label="${me?'Můj seznam':'Přání pro '+esc(m.name)}"><span class="str"></span><span class="halo"></span>${bauble(m.id,64)}<span class="ttag" title="${esc(m.name)}">${me?'ty':esc(m.name.trim().split(/\s+/)[0])}</span></button>`}).join('');
   const n=claimed.length;
   return`<div class="tree"><div class="tree-stage">${FX.treeSvg()}${orns}<div class="under">${FX.giftsSvg(claimed.map(i=>col(S.members[i.owner]?.color)))}</div></div>
     <p class="tree-cap hand">${n?`Pod stromečkem ${n===1?'je':n<5?'jsou':'je'} už ${n} ${plural(n,'dárek','dárky','dárků')}`:'Pod stromečkem je zatím prázdno'}</p></div>`;

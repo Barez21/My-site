@@ -98,7 +98,7 @@ window.FX = (() => {
     let extra = rows.reduce((a, b) => a + b, 0) - n;
     for (let i = 0; extra > 0; i = (i + 1) % R) if (rows[i] > 0) { rows[i]--; extra--; }
     const used = rows.filter(c => c > 0);
-    const span = Math.min(320, 150 * (used.length - 1)), y0 = 385 - span / 2 + (used.length > 3 ? 0 : 10), y1 = y0 + span;
+    const span = Math.min(290, 140 * (used.length - 1)), y0 = 360 - span / 2, y1 = y0 + span;
     const out = [];
     used.forEach((c, r) => {
       const y = used.length === 1 ? y0 : y0 + (y1 - y0) * r / (used.length - 1);
@@ -113,17 +113,33 @@ window.FX = (() => {
 
   /* Strom: namalovaný obrázek z jehliček (tree.webp) + živá světýlka a hvězda přes něj */
   function treeSvg() {
-    // světýlka rozesetá v koruně, víc tam, kde je strom širší
-    const cols = ['#ffe2a6', '#ffe2a6', '#ffe2a6', '#ff6b5e', '#ffd56b', '#7ff0b0', '#86c8ff', '#ffe2a6'];
-    let lights = '', n = 0, k = 0;
-    while (n < 78 && k < 4000) {
-      k++;
-      const y = 112 + rnd(k * 3.1) * 470, hw = Math.min(halfW(y), (y - 72) * .5) * .82;
-      if (rnd(k * 7.7) > hw / 300) continue;
-      const x = 300 + (rnd(k * 5.3) * 2 - 1) * hw;
-      const c = cols[n % cols.length], r = 9 + rnd(k) * 5;
-      lights += `<g class="fl" style="--dl:${(rnd(k * 1.9) * 3).toFixed(2)}s;--du:${(2.2 + rnd(k * 2.3) * 2.4).toFixed(2)}s"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c}" opacity=".28" filter="url(#bl)"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.3" fill="#fffdf2"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.3" fill="none" stroke="${c}" stroke-width="1.6"/></g>`;
-      n++;
+    // světýlka: volně navinuté řetězy (šikmé oblouky), nepravidelné rozestupy a mírný rozptyl
+    const cols = ['#ffe2a6', '#ffe2a6', '#ff6b5e', '#ffe2a6', '#ffd56b', '#7ff0b0', '#ffe2a6', '#86c8ff'];
+    const crown = (y) => Math.min(halfW(y), (y - 72) * .5);
+    let lights = '', wires = '', n = 0;
+    [150, 205, 262, 322, 386, 452, 520].forEach((y, i) => {
+      const hw = crown(y + 20) * .9, tilt = (i % 2 ? 1 : -1) * (26 + i * 3), sag = 14 + i * 4;
+      const P = (t) => [300 - hw + 2 * hw * t, y + tilt * (t - .5) + Math.sin(Math.PI * t) * sag];
+      let d = ''; for (let k = 0; k <= 30; k++) { const [x, yy] = P(k / 30); d += (k ? 'L' : 'M') + x.toFixed(1) + ' ' + yy.toFixed(1); }
+      wires += `<path d="${d}"/>`;
+      let t = .03 + rnd(i * 11) * .05;
+      while (t < .98) {
+        const s = i * 100 + Math.round(t * 1000);
+        if (rnd(s * 1.7) > .12) {                       // občas žárovka „chybí“ (schovaná ve větvích)
+          const [x, yy] = P(t);
+          const jx = (rnd(s * 2.3) - .5) * 12, jy = (rnd(s * 3.1) - .5) * 14;
+          const c = cols[n % cols.length], r = 9 + rnd(s) * 5;
+          const X = (x + jx).toFixed(1), Y = (yy + jy + 3).toFixed(1);
+          lights += `<g class="fl" style="--dl:${(rnd(s * 1.9) * 3).toFixed(2)}s;--du:${(2.2 + rnd(s * 2.9) * 2.4).toFixed(2)}s"><circle cx="${X}" cy="${Y}" r="${r.toFixed(1)}" fill="${c}" opacity=".3" filter="url(#bl)"/><circle cx="${X}" cy="${Y}" r="3.3" fill="#fffdf2"/><circle cx="${X}" cy="${Y}" r="3.3" fill="none" stroke="${c}" stroke-width="1.6"/></g>`;
+          n++;
+        }
+        t += (24 + rnd(i * 31 + t * 97) * 22) / (2 * hw + 1);   // nepravidelné rozestupy
+      }
+    });
+    // pár zatoulaných světýlek mimo řetězy, ať to nepůsobí strojově
+    for (let k = 0; k < 10; k++) {
+      const y = 160 + rnd(k * 5.5) * 400, hw = crown(y) * .7, x = 300 + (rnd(k * 8.1) * 2 - 1) * hw, c = cols[(k * 3) % cols.length];
+      lights += `<g class="fl" style="--dl:${(rnd(k * 4.4) * 3).toFixed(2)}s;--du:${(2.6 + rnd(k) * 2).toFixed(2)}s"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10" fill="${c}" opacity=".28" filter="url(#bl)"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="#fffdf2"/></g>`;
     }
     return `<svg class="tree-svg under-svg" viewBox="0 0 600 700" aria-hidden="true">
       <defs><radialGradient id="skirt" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#d23a3f"/><stop offset="1" stop-color="#8f1a20"/></radialGradient></defs>
@@ -139,7 +155,7 @@ window.FX = (() => {
         <radialGradient id="starG" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#f6d27a"/><stop offset="1" stop-color="#c58e2c"/></radialGradient>
         <radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".4" stop-color="#ffe08a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
       </defs>
-      <g class="lights">${lights}</g>
+      <g class="wires" fill="none" stroke="#0b140f" stroke-opacity=".35" stroke-width="1.1">${wires}</g><g class="lights">${lights}</g>
       <circle class="star-glow" cx="300" cy="52" r="80" fill="url(#glow)"/>
       <g class="rays" stroke="#ffe9a8" stroke-width="2" stroke-linecap="round" opacity=".55"><path d="M300 2v-16M300 102v16M250 52h-16M350 52h16M265 17l-11-11M335 17l11-11M265 87l-11 11M335 87l11 11"/></g>
       <path class="star" d="M300 12 L312 41 L343 43 L319 63 L327 94 L300 77 L273 94 L281 63 L257 43 L288 41Z" fill="url(#starG)" stroke="#b9842a" stroke-width="2.5" stroke-linejoin="round"/>
