@@ -15,10 +15,12 @@ let bid=0;
 const okPhoto=u=>typeof u==='string'&&(/^\/photos\/[\w-]+\.(webp|jpg)$/.test(u)||/^data:image\/(webp|jpeg);base64,/.test(u));
 const bauble=(id,size=40,photo)=>{const m=S.members[id]||pubMember(id),c=col(m?.color),L=esc(((m?.name||'?').trim()[0]||'?').toUpperCase());
   const ph=photo!==undefined?photo:m?.photo;
-  if(okPhoto(ph)){const k='bc'+(++bid);
-    return`<svg class="bauble" width="${size}" height="${Math.round(size*1.18)}" viewBox="0 0 100 118" aria-hidden="true"><clipPath id="${k}"><circle cx="50" cy="70" r="44"/></clipPath><path d="M50 0v10" stroke="#b9842a" stroke-width="3"/><circle cx="50" cy="70" r="46" fill="${c}"/><image href="${esc(ph)}" x="6" y="26" width="88" height="88" preserveAspectRatio="xMidYMid slice" clip-path="url(#${k})"/><circle cx="50" cy="70" r="45" fill="none" stroke="${c}" stroke-width="4"/><circle cx="50" cy="70" r="46" fill="url(#shine)" opacity=".55"/><ellipse cx="32" cy="46" rx="7" ry="12" fill="#fff" opacity=".35" transform="rotate(35 32 46)"/><rect x="38" y="9" width="24" height="15" rx="4" fill="url(#cap)"/></svg>`}
-  return`<svg class="bauble" width="${size}" height="${Math.round(size*1.18)}" viewBox="0 0 100 118" aria-hidden="true"><path d="M50 0v10" stroke="#b9842a" stroke-width="3"/><rect x="38" y="9" width="24" height="15" rx="4" fill="url(#cap)"/><circle cx="50" cy="70" r="46" fill="${c}"/><path d="M6 60q44 22 88 0M8 84q42 16 84 0" stroke="#fff" stroke-opacity=".28" stroke-width="4" fill="none" stroke-dasharray="2 7" stroke-linecap="round"/><circle cx="50" cy="70" r="46" fill="url(#shine)"/><ellipse cx="33" cy="47" rx="9" ry="14" fill="#fff" opacity=".45" transform="rotate(35 33 47)"/><text x="50" y="86" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="42" fill="#fff" fill-opacity=".95">${L}</text></svg>`};
-const av=(id,cls='')=>bauble(id,cls==='lg'?84:36);
+  const mid=okPhoto(ph)?(k=>`<clipPath id="${k}"><circle cx="50" cy="72" r="25"/></clipPath><circle cx="50" cy="72" r="28.5" fill="#fff" opacity=".95"/><circle cx="50" cy="72" r="27" fill="url(#cap)"/><image href="${esc(ph)}" x="25" y="47" width="50" height="50" preserveAspectRatio="xMidYMid slice" clip-path="url(#${k})"/><circle cx="50" cy="72" r="25" fill="none" stroke="#000" stroke-opacity=".15"/>`)('bp'+(++bid))
+    :`<text x="50" y="86" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="42" fill="#fff" fill-opacity=".95">${L}</text>`;
+  return`<svg class="bauble" width="${size}" height="${Math.round(size*1.18)}" viewBox="0 0 100 118" aria-hidden="true"><path d="M50 0v10" stroke="#b9842a" stroke-width="3"/><rect x="38" y="9" width="24" height="15" rx="4" fill="url(#cap)"/><circle cx="50" cy="70" r="46" fill="${c}"/><path d="M6 60q44 22 88 0M8 84q42 16 84 0" stroke="#fff" stroke-opacity=".28" stroke-width="4" fill="none" stroke-dasharray="2 7" stroke-linecap="round"/><circle cx="50" cy="70" r="46" fill="url(#shine)"/><ellipse cx="30" cy="44" rx="7" ry="11" fill="#fff" opacity=".45" transform="rotate(35 30 44)"/>${mid}</svg>`};
+const photoOf=id=>{const p=(S.members[id]||pubMember(id))?.photo;return okPhoto(p)?p:''};
+const face=(id,size)=>{const p=photoOf(id);if(!p||size>=60)return bauble(id,size);const m=S.members[id]||pubMember(id);return`<span class="face" style="--c:${col(m?.color)};--s:${size}px"><img src="${esc(p)}" alt="" width="${size}" height="${size}" loading="lazy"></span>`};
+const av=(id,cls='')=>face(id,cls==='lg'?84:36);
 const snowman=`<svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="112" rx="44" ry="6" fill="currentColor" opacity=".12"/><circle cx="60" cy="84" r="28" fill="#fff" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><circle cx="60" cy="44" r="19" fill="#fff" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><rect x="44" y="18" width="32" height="6" rx="2" fill="#1b211d"/><rect x="49" y="2" width="22" height="18" rx="3" fill="#1b211d"/><rect x="49" y="13" width="22" height="4" fill="#c0272d"/><circle cx="53" cy="41" r="2.4" fill="#1b211d"/><circle cx="67" cy="41" r="2.4" fill="#1b211d"/><path d="M60 46l12 3-12 2z" fill="#e8892c"/><path d="M42 58q18 8 36 0l-3 7q-15 6-30 0z" fill="#c0272d"/><path d="M68 62l6 14 6-3-7-12z" fill="#c0272d"/><circle cx="60" cy="78" r="2.4" fill="#1b211d"/><circle cx="60" cy="90" r="2.4" fill="#1b211d"/><path d="M33 76L14 62M87 76l19-14" stroke="#7a4b24" stroke-width="3" stroke-linecap="round"/></svg>`;
 const empty=(title,text)=>`<div class="empty">${snowman}<b>${title}</b><span>${text}</span></div>`;
 const heart=`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3.2 4 7.2 4c2.1 0 3.6 1.1 4.8 2.7C13.2 5.1 14.7 4 16.8 4c4 0 6.3 4.2 4.8 7.7C19.5 16.4 12 21 12 21z"/></svg>`;
@@ -91,7 +93,7 @@ function login(){
   }
   const hs=[22,52,34,64,28,46,58,38];
   return`<h2>Kdo jsi?</h2><p class="lead">Klepni na svou ozdobu a zadej PIN. Na tomhle zařízení pak zůstaneš přihlášený.</p>
-  <div class="tree-line"><div class="hang">${S.pub.members.map((m,i)=>`<button class="orn" style="--h:${hs[i%hs.length]}px" data-act="pick" data-id="${esc(m.id)}">${bauble(m.id,92)}<span>${esc(m.name)}</span></button>`).join('')}</div></div>`;
+  <div class="hang">${S.pub.members.map((m,i)=>{const p=photoOf(m.id);return`<button class="orn" style="--h:${hs[i%hs.length]}px;--c:${col(m.color)}" data-act="pick" data-id="${esc(m.id)}"><span class="dangle"><span class="str"></span>${bauble(m.id,92)}</span><span class="nm">${esc(m.name)}</span></button>`}).join('')}</div>`;
 }
 
 function setup(){
@@ -111,7 +113,7 @@ function family(){
     const its=itemsOf(m.id).filter(i=>!i.removed);
     const taken=its.filter(i=>claimsOf(i.id).length).length, free=its.length-taken;
     const pct=its.length?Math.round(taken/its.length*100):0;
-    return`<button class="gift" style="--c:${col(m.color)}" data-act="nav" data-v="person" data-id="${esc(m.id)}"><span class="lid">${bow()}</span><span class="box"><span class="name">${bauble(m.id,34)}${esc(m.name)}${manages(m.id)?'<span class="tag">spravuješ</span>':''}</span><span class="bar"><i style="width:${pct}%"></i></span><small>${its.length?`${taken} z ${its.length} zabráno · ${free} ${plural(free,'volné','volná','volných')}`:'Zatím bez přání'}</small></span></button>`}).join('')}</div>`;
+    return`<button class="gift" style="--c:${col(m.color)}" data-act="nav" data-v="person" data-id="${esc(m.id)}"><span class="lid">${bow()}</span><span class="box"><span class="name">${face(m.id,34)}${esc(m.name)}${manages(m.id)?'<span class="tag">spravuješ</span>':''}</span><span class="bar"><i style="width:${pct}%"></i></span><small>${its.length?`${taken} z ${its.length} zabráno · ${free} ${plural(free,'volné','volná','volných')}`:'Zatím bez přání'}</small></span></button>`}).join('')}</div>`;
 }
 
 function addForm(p,owner,secret){
@@ -254,7 +256,7 @@ function profile(){
     <p class="hint">Táhni fotku prstem nebo myší, aby obličej seděl do kolečka.</p>
     <div class="row"><button class="btn pri" data-act="photo-save" data-id="${iid}">Uložit fotku</button><button class="btn ghost" data-act="photo-cancel">Zrušit</button></div>`;
   }else{
-    photo=`<div class="pf-big">${bauble(id,150)}</div>
+    photo=`<div class="pf-big">${face(id,150)}</div>
     <div class="row" style="justify-content:center"><label class="btn gold file">${m.photo?'Vyměnit fotku':'Nahrát fotku'}<input type="file" id="photo-file" accept="image/*" data-id="${iid}"></label>${m.photo?`<button class="btn ghost danger" data-act="photo-del" data-id="${iid}">Odebrat fotku</button>`:''}</div>
     <p class="hint" style="text-align:center">Fotka se ořízne do kolečka a ukáže se v ozdobě při přihlášení i u dárků.</p>`;
   }
