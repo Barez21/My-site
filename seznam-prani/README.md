@@ -20,6 +20,21 @@ Health check běží na `/healthz` (už je v Dockerfile).
 - Server dělá denně zálohu databáze do `/data/backups/` a nechává posledních 14 dní. Fotky leží na stejném volume, při záloze celého `/data` jsou v ní.
 - Obnova: zastav aplikaci, přepiš `vanoce.db` vybranou zálohou a pusť ji znovu.
 
+## Náhledy produktů z odkazů
+
+Když někdo vloží odkaz z e-shopu, server si stránku stáhne a doplní obrázek, název a cenu (pokud je tam e-shop zveřejňuje).
+Některé obchody automatické stahování blokují. Pak zůstane jen odkaz a název se dá dopsat ručně.
+Kontejner proto potřebuje odchozí přístup na internet (v Coolify je výchozí).
+Obrázky se ukládají do `/data/previews/`.
+
+Z bezpečnostních důvodů server nikdy nestáhne nic z vnitřní sítě (localhost, 10.x, 192.168.x, metadata cloudu…).
+
+## Vyzkoušení vzhledu
+
+- Obloha se mění podle času: ráno, den, soumrak a noc. Náhled jiné denní doby: `?obloha=day` (nebo `morning`, `dusk`, `night`).
+- Sáně se Ježíškem létají 24. a 25. prosince. Náhled kdykoli: `?sane=1`.
+- Zvuky jsou ve výchozím stavu vypnuté, zapínají se ikonou zvonku v menu (pamatuje si to každé zařízení zvlášť).
+
 ## Bezpečnost
 
 - PIN se ověřuje na serveru (hash scrypt). Po 5 špatných pokusech je přihlášení na 10 minut zablokované.

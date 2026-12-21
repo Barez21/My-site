@@ -22,7 +22,7 @@ const photoOf=id=>{const p=(S.members[id]||pubMember(id))?.photo;return okPhoto(
 const face=(id,size)=>{const p=photoOf(id);if(!p||size>=60)return bauble(id,size);const m=S.members[id]||pubMember(id);return`<span class="face" style="--c:${col(m?.color)};--s:${size}px"><img src="${esc(p)}" alt="" width="${size}" height="${size}" loading="lazy"></span>`};
 const av=(id,cls='')=>face(id,cls==='lg'?84:36);
 const snowman=`<svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="112" rx="44" ry="6" fill="currentColor" opacity=".12"/><circle cx="60" cy="84" r="28" fill="#fff" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><circle cx="60" cy="44" r="19" fill="#fff" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><rect x="44" y="18" width="32" height="6" rx="2" fill="#1b211d"/><rect x="49" y="2" width="22" height="18" rx="3" fill="#1b211d"/><rect x="49" y="13" width="22" height="4" fill="#c0272d"/><circle cx="53" cy="41" r="2.4" fill="#1b211d"/><circle cx="67" cy="41" r="2.4" fill="#1b211d"/><path d="M60 46l12 3-12 2z" fill="#e8892c"/><path d="M42 58q18 8 36 0l-3 7q-15 6-30 0z" fill="#c0272d"/><path d="M68 62l6 14 6-3-7-12z" fill="#c0272d"/><circle cx="60" cy="78" r="2.4" fill="#1b211d"/><circle cx="60" cy="90" r="2.4" fill="#1b211d"/><path d="M33 76L14 62M87 76l19-14" stroke="#7a4b24" stroke-width="3" stroke-linecap="round"/></svg>`;
-const empty=(title,text)=>`<div class="empty">${snowman}<b>${title}</b><span>${text}</span></div>`;
+const empty=(title,text,ill='snowman')=>`<div class="empty">${(window.FX?.ILL||{})[ill]||snowman}<b>${title}</b><span>${text}</span></div>`;
 const heart=`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3.2 4 7.2 4c2.1 0 3.6 1.1 4.8 2.7C13.2 5.1 14.7 4 16.8 4c4 0 6.3 4.2 4.8 7.7C19.5 16.4 12 21 12 21z"/></svg>`;
 const bow=c=>`<svg class="bow" viewBox="0 0 80 40" aria-hidden="true"><path d="M40 30C30 6 6 2 6 16s22 14 34 14z" fill="#e2ae45"/><path d="M40 30C50 6 74 2 74 16S52 30 40 30z" fill="#d39a32"/><path d="M40 30c-6 4-12 9-16 10M40 30c6 4 12 9 16 10" stroke="#b9842a" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="40" cy="28" r="7" fill="#f6d27a"/></svg>`;
 let lastStamp=null;
@@ -80,7 +80,22 @@ function nav(){
   const t=[['family','Rodina'],['mine','Můj seznam'],['buys','Moje nákupy'],['profile','Můj profil']];
   if(me.admin)t.push(['admin','Správa rodiny']);
   const cur=S.view==='person'?'family':S.view==='profile'&&S.target&&S.target!==S.me?'admin':S.view;
-  navEl.innerHTML=t.map(([v,l])=>`<button data-act="nav" data-v="${v}"${cur===v?' aria-current="page"':''}>${l}</button>`).join('')+`<button class="out" data-act="logout">Odhlásit (${esc(me.name)})</button>`;
+  const snd=window.FX?.soundOn();
+  navEl.innerHTML=t.map(([v,l])=>`<button data-act="nav" data-v="${v}"${cur===v?' aria-current="page"':''}>${l}</button>`).join('')
+    +`<button class="snd" data-act="sound" aria-pressed="${!!snd}" aria-label="${snd?'Vypnout zvuky':'Zapnout zvuky'}" title="${snd?'Zvuky zapnuté':'Zvuky vypnuté'}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a1.5 1.5 0 0 1 1.5 1.5v.6A6 6 0 0 1 18 10v4.2l1.6 2.4a1 1 0 0 1-.8 1.6H5.2a1 1 0 0 1-.8-1.6L6 14.2V10a6 6 0 0 1 4.5-5.9v-.6A1.5 1.5 0 0 1 12 2zm-2.2 18h4.4a2.2 2.2 0 0 1-4.4 0z"/>${snd?'':'<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'}</svg></button>`
+    +`<button class="out" data-act="logout">Odhlásit (${esc(me.name)})</button>`;
+}
+function heroStats(){
+  const el=document.getElementById('hero-stats');if(!el||!window.FX)return;
+  const cd=FX.countdown();
+  let prog='';
+  if(S.me&&S.members[S.me]){
+    const its=list(S.items).filter(i=>i.owner!==S.me&&!i.removed);
+    const taken=its.filter(i=>claimsOf(i.id).length).length, bought=its.filter(i=>claimsOf(i.id).some(c=>c.status==='bought')).length;
+    if(its.length){const p=Math.round(taken/its.length*100),r=15,c=2*Math.PI*r;
+      prog=`<span class="pill"><svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="${r}" stroke="#ffffff2a" stroke-width="5" fill="none"/><circle cx="20" cy="20" r="${r}" stroke="#f6d27a" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="${(c*p/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 20 20)"/></svg><span>Zabráno <b>${p} %</b> přání · koupeno ${bought} z ${its.length}</span></span>`}
+  }
+  el.innerHTML=`<span class="pill${cd.festive?' festive':''}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#f6d27a" d="M12 2l2.6 6.3L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.7z"/></svg><span>${esc(cd.text)}</span></span>${prog}`;
 }
 
 function login(){
@@ -93,7 +108,7 @@ function login(){
   }
   const hs=[22,52,34,64,28,46,58,38];
   return`<h2>Kdo jsi?</h2><p class="lead">Klepni na svou ozdobu a zadej PIN. Na tomhle zařízení pak zůstaneš přihlášený.</p>
-  <div class="hang">${S.pub.members.map((m,i)=>{const p=photoOf(m.id);return`<button class="orn" style="--h:${hs[i%hs.length]}px;--c:${col(m.color)}" data-act="pick" data-id="${esc(m.id)}"><span class="dangle"><span class="str"></span>${bauble(m.id,92)}</span><span class="nm">${esc(m.name)}</span></button>`}).join('')}</div>`;
+  <div class="hang">${S.pub.members.map((m,i)=>{const p=photoOf(m.id);return`<button class="orn" style="--h:${hs[i%hs.length]}px;--c:${col(m.color)}" data-act="pick" data-id="${esc(m.id)}"><span class="bulbs" aria-hidden="true"><i class="b${i%4}"></i><i class="b${(i+1)%4}"></i><i class="b${(i+2)%4}"></i><i class="b${(i+3)%4}"></i></span><span class="dangle"><span class="str"></span>${bauble(m.id,92)}</span><span class="nm">${esc(m.name)}</span></button>`}).join('')}</div>`;
 }
 
 function setup(){
@@ -105,22 +120,36 @@ function setup(){
   </form>`;
 }
 
+function tree(){
+  const ml=memberList();
+  const claimed=list(S.items).filter(i=>i.owner!==S.me&&!i.removed&&claimsOf(i.id).length);
+  const hs=[30,18,40,26,22,36,16,32,24,20,38,28];
+  // pořadí slotů tak, aby i pár ozdob bylo rozprostřených po celém stromku
+  const ORDER=[3,4,6,8,7,1,2,9,10,0,5,11];
+  const orns=ml.slice(0,FX.SLOTS.length).map((m,i)=>{const [x,y]=FX.SLOTS[ORDER[i]],me=m.id===S.me;
+    return`<button class="torn" style="left:${(x/6).toFixed(2)}%;top:${(y/7).toFixed(2)}%;--h:${hs[i]}px;--d:${(i*0.37%2).toFixed(2)}s" data-act="nav" data-v="${me?'mine':'person'}" data-id="${esc(m.id)}" aria-label="${me?'Můj seznam':'Přání pro '+esc(m.name)}"><span class="str"></span>${bauble(m.id,64)}<span class="ttag">${me?'ty':esc(m.name)}</span></button>`}).join('');
+  const n=claimed.length;
+  return`<div class="tree"><div class="tree-stage">${FX.treeSvg()}${orns}<div class="under">${FX.giftsSvg(claimed.map(i=>col(S.members[i.owner]?.color)))}</div></div>
+    <p class="tree-cap hand">${n?`Pod stromečkem ${n===1?'je':n<5?'jsou':'je'} už ${n} ${plural(n,'dárek','dárky','dárků')}`:'Pod stromečkem je zatím prázdno'}</p></div>`;
+}
+
 function family(){
   const others=memberList().filter(m=>m.id!==S.me);
   if(!others.length)return`<h2>Rodina</h2>${empty('Zatím jsi tu sám',S.members[S.me]?.admin?'Přidej ostatní v sekci Správa rodiny.':'Požádej správce, ať přidá ostatní.')}`;
-  return`<h2>Pro koho vybíráš?</h2><p class="lead">Rozbal dárek, podívej se na přání a zaber si, co koupíš.</p>
-  <div class="gifts">${others.map(m=>{
+  return`<div class="fam"><div class="fam-tree"><h2>Pro koho vybíráš?</h2><p class="lead">Klepni na ozdobu nebo na dárek a podívej se, co si kdo přeje.</p>${tree()}</div>
+  <div class="fam-list"><h3>Seznamy</h3><div class="gifts">${others.map(m=>{
     const its=itemsOf(m.id).filter(i=>!i.removed);
     const taken=its.filter(i=>claimsOf(i.id).length).length, free=its.length-taken;
     const pct=its.length?Math.round(taken/its.length*100):0;
-    return`<button class="gift" style="--c:${col(m.color)}" data-act="nav" data-v="person" data-id="${esc(m.id)}"><span class="lid">${bow()}</span><span class="box"><span class="name">${face(m.id,34)}${esc(m.name)}${manages(m.id)?'<span class="tag">spravuješ</span>':''}</span><span class="bar"><i style="width:${pct}%"></i></span><small>${its.length?`${taken} z ${its.length} zabráno · ${free} ${plural(free,'volné','volná','volných')}`:'Zatím bez přání'}</small></span></button>`}).join('')}</div>`;
+    return`<button class="gift" style="--c:${col(m.color)}" data-act="nav" data-v="person" data-id="${esc(m.id)}"><span class="lid">${bow()}</span><span class="box"><span class="name">${face(m.id,34)}${esc(m.name)}${manages(m.id)?'<span class="tag">spravuješ</span>':''}</span><span class="bar"><i style="width:${pct}%"></i></span><small>${its.length?`${taken} z ${its.length} zabráno · ${free} ${plural(free,'volné','volná','volných')}`:'Zatím bez přání'}</small></span></button>`}).join('')}</div></div></div>`;
 }
 
 function addForm(p,owner,secret){
   if(p!=='add'&&!S.openForm[p])return`<button class="btn ${secret?'':'gold'}" style="margin:12px 0 18px" data-act="open-form" data-p="${p}">+ ${secret?'Přidat tajný nápad':'Přidat přání na seznam'}</button>`;
   return`<form class="form" data-act="add" data-p="${p}" data-owner="${esc(owner)}" data-secret="${secret?1:0}">
   <div class="form-title">${secret?'Nový tajný nápad':owner===S.me?'Nové přání':'Nové přání na tento seznam'}</div>
-  <label class="wide">${secret?'Nápad na dárek':'Co si přeješ'}<input class="in" id="${p}-title" value="${esc(dv(p+'-title'))}" autocomplete="off" maxlength="200"></label>
+  <p class="hint wide">Stačí vložit odkaz z e-shopu: název, obrázek a cenu se pokusíme doplnit sami.</p>
+  <label class="wide">${secret?'Nápad na dárek':'Co si přeješ'} (nebo jen odkaz)<input class="in" id="${p}-title" value="${esc(dv(p+'-title'))}" autocomplete="off" maxlength="200"></label>
   <label>Odkaz (nepovinné)<input class="in" id="${p}-link" inputmode="url" placeholder="https://…" value="${esc(dv(p+'-link'))}" autocomplete="off"></label>
   <label>Cena v Kč (nepovinné)<input class="in" id="${p}-price" inputmode="numeric" value="${esc(dv(p+'-price'))}" autocomplete="off"></label>
   ${secret?'':`<label>Jak moc<select class="in" id="${p}-prio">${[1,2,3].map(n=>`<option value="${n}"${+dv(p+'-prio',2)===n?' selected':''}>${PRIO[n]}</option>`).join('')}</select></label>`}
@@ -149,11 +178,12 @@ function itemCard(it){
   const id=esc(it.id);
   const st=taken?(cl.some(c=>c.status==='bought')?'bought':'plan'):'';
   const pop=taken&&lastStamp===it.id;if(pop)lastStamp=null;
-  let h=`<article class="item${taken?' taken':''}">${st?`<span class="stamp ${st}${pop?' pop':''}">${st==='bought'?'Koupeno':'Zabráno'}</span>`:''}<div class="top"><span class="t">${esc(it.title)}</span><span class="row">${it.secret?'':`<span class="prio p${it.prio||2}">${(it.prio||2)===1?heart:''}${PRIO[it.prio||2]}</span>`}${it.price!=null?`<span class="price">${kc(it.price)}</span>`:''}</span></div>`;
+  const img=it.image&&/^\/previews\/[\w-]+\.(webp|jpg|png|gif)$/.test(it.image)?it.image:'';
+  let h=`<article class="item${taken?' taken':''}${img?' has-img':''}">${img?`<span class="thumb"><img src="${esc(img)}" alt="" loading="lazy"></span>`:''}<span class="string" aria-hidden="true"></span>${st?`<span class="stamp ${st}${pop?' pop':''}">${st==='bought'?'Koupeno':'Zabráno'}</span>`:''}<div class="top"><span class="t hand">${esc(it.title)}</span><span class="row">${it.secret?'':`<span class="prio p${it.prio||2}">${(it.prio||2)===1?heart:''}${PRIO[it.prio||2]}</span>`}${it.price!=null?`<span class="price">${kc(it.price)}</span>`:''}</span></div>`;
   if(it.note)h+=`<p class="note">${esc(it.note)}</p>`;
   const tags=[];
   if(it.secret)tags.push(`<span class="chip secret"><span class="dot"></span>Tajný nápad</span><span class="from">přidal(a) ${esc(nm(it.addedBy))}</span>`);
-  if(it.link&&/^https:\/\//i.test(it.link))tags.push(`<a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">Otevřít odkaz ↗</a>`);
+  if(it.link&&/^https?:\/\//i.test(it.link))tags.push(`<a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">Otevřít odkaz ↗</a>`);
   if(isOwner&&revealed&&cl.length)tags.push(`<span class="from">daruje ${cl.map(c=>esc(nm(c.member))).join(' a ')}</span>`);
   if(!isOwner)cl.forEach((c,i)=>tags.push(`<span class="chip ${c.status==='bought'?'bought':'plan'}"><span class="dot"></span>${esc(nm(c.member))}: ${c.status==='bought'?'koupeno':'plánuje koupit'}${i?' · přidal(a) se':''}</span>`));
   if(tags.length)h+=`<div class="row">${tags.join('')}</div>`;
@@ -174,8 +204,8 @@ function itemCard(it){
   if(!isOwner){const n=notesOf(it.id).length;b.push(`<button class="btn sm ghost" data-act="toggle-notes" data-id="${id}" aria-expanded="${!!S.openNotes[it.id]}">Poznámky pro ostatní${n?` (${n})`:''}</button>`)}
   if(b.length)h+=`<div class="actions">${b.join('')}</div>`;
   if(!isOwner&&S.openNotes[it.id]){
-    h+=`<div class="notes">${notesOf(it.id).map(n=>`<p><b>${esc(nm(n.by))}:</b> ${esc(n.text)}${n.by===S.me?` <button class="btn sm ghost" data-act="del-note" data-id="${esc(n.id)}" aria-label="Smazat poznámku">Smazat</button>`:''}</p>`).join('')||`<p style="color:var(--mut)">Zatím nic. ${esc(nm(it.owner))} poznámky neuvidí.</p>`}
-    <form data-act="note" data-id="${id}"><input class="in" id="note-${id}" value="${esc(dv('note-'+it.id))}" aria-label="Nová poznámka" autocomplete="off" maxlength="500"><button class="btn sm" type="submit">Přidat</button></form></div>`;
+    h+=`<div class="notes"><div class="stickies">${notesOf(it.id).map((n,i)=>`<div class="sticky" style="--rot:${[-2.5,1.8,-1,2.6][i%4]}deg"><span class="hand">${esc(n.text)}</span><small>${esc(nm(n.by))}</small>${n.by===S.me?`<button class="x" data-act="del-note" data-id="${esc(n.id)}" aria-label="Smazat poznámku">×</button>`:''}</div>`).join('')||`<p class="hint">Zatím žádný lísteček. ${esc(nm(it.owner))} poznámky neuvidí.</p>`}</div>
+    <form data-act="note" data-id="${id}"><input class="in" id="note-${id}" value="${esc(dv('note-'+it.id))}" aria-label="Nová poznámka" autocomplete="off" maxlength="500"><button class="btn sm" type="submit">Přilepit lísteček</button></form></div>`;
   }
   return h+'</article>';
 }
@@ -190,7 +220,7 @@ function person(id){
   <div class="who">${av(id,'lg')}<div><span class="for">přání pro</span><h2>${esc(m.name)}</h2></div><div class="seg" role="group" aria-label="Filtr"><button data-act="free" data-v="0" aria-pressed="${!S.onlyFree}">Všechno</button><button data-act="free" data-v="1" aria-pressed="${S.onlyFree}">Jen volné</button></div></div>
   <p class="lead">Zabrané věci jsou přeškrtnuté. ${esc(m.name)} u sebe neuvidí, co je zabrané, ani poznámky a tajné nápady.</p>`;
   if(manages(id))h+=`<div class="msg">Tenhle seznam spravuješ ty, takže sem můžeš přidávat a upravovat přání.</div>${addForm('a'+id,id,false)}`;
-  h+=wishes.length?`<div class="list">${wishes.map(itemCard).join('')}</div>`:(S.onlyFree?empty('Všechno je zabrané','Tady už nikdo nic nepotřebuje. Zkus tajné nápady níž.'):empty('Zatím prázdno',esc(m.name)+' si zatím nic nenapsal(a). Zkus tajný nápad.'));
+  h+=wishes.length?`<div class="list${S.rise?' rise':''}">${wishes.map((it,i)=>itemCard(it).replace('<article ',`<article style="--i:${i}" `)).join('')}</div>`:(S.onlyFree?empty('Všechno je zabrané','Tady už nikdo nic nepotřebuje. Zkus tajné nápady níž.','cat'):empty('Zatím prázdno',esc(m.name)+' si zatím nic nenapsal(a). Zkus tajný nápad.'));
   h+=`<h3>Tajné nápady</h3><p class="lead">Dárky, které si nenapsal(a), ale mohly by udělat radost. Vidí je jen ostatní.</p>`;
   if(secrets.length)h+=`<div class="list">${secrets.map(itemCard).join('')}</div>`;
   return h+addForm('s'+id,id,true);
@@ -201,12 +231,12 @@ function mine(){
   const its=itemsOf(S.me).filter(i=>!i.removed);
   return`<div class="who">${av(S.me,'lg')}<div><span class="for">moje přání</span><h2>${esc(nm(S.me))}</h2></div></div><p class="lead">${revealed?'Dárky jsou odhalené: vidíš, kdo ti co dal, i tajné nápady.':'Ostatní tu uvidí, co si přeješ. Co ti kdo kupuje, se nedozvíš.'}</p>
   ${addForm('add',S.me,false)}
-  ${its.length?`<div class="list">${its.map(itemCard).join('')}</div>`:empty('Tvůj seznam je prázdný','Napiš první přání do formuláře nahoře. Ježíšek čeká.')}`;
+  ${its.length?`<div class="list">${its.map(itemCard).join('')}</div>`:empty('Tvůj seznam je prázdný','Sob už čeká na dopis. Napiš první přání do formuláře nahoře.','reindeer')}`;
 }
 
 function buys(){
   const my=list(S.claims).filter(c=>c.member===S.me&&S.items[c.item]);
-  if(!my.length)return`<h2>Moje nákupy</h2>${empty('Zatím nic nakoupeno','Otevři seznam někoho z rodiny a zaber si dárek.')}`;
+  if(!my.length)return`<h2>Moje nákupy</h2>${empty('Pytel je zatím prázdný','Otevři seznam někoho z rodiny a zaber si dárek.','elf')}`;
   const by={};my.forEach(c=>{const o=S.items[c.item].owner;(by[o]=by[o]||[]).push(c)});
   let total=0,bought=0;
   const groups=Object.entries(by).map(([o,cs])=>{
@@ -314,7 +344,8 @@ function render(){
   app.innerHTML=h;
   if(fid){const e=document.getElementById(fid);if(e){e.focus();try{sel&&e.setSelectionRange(...sel)}catch(x){}}}
   if(S.confirm)app.querySelector('[data-act=confirm-yes]')?.focus();
-  drawCrop();
+  drawCrop();heroStats();
+  if(S.rise){S.rise=false}
 }
 let raf=0;const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
 const ask=(text,fn)=>{S.confirm={text,fn};render()};
@@ -323,8 +354,14 @@ const ask=(text,fn)=>{S.confirm={text,fn};render()};
 async function act(a,d){
   switch(a){
   case 'retry':S.loadErr='';render();boot();break;
-  case 'nav':if(S.crop){URL.revokeObjectURL(S.crop.url);S.crop=null}S.view=d.v;S.target=d.id||null;S.editing=null;render();scrollTo(0,0);break;
-  case 'pick':S.pinFor=d.id;S.pinErr='';delete S.drafts.pin;render();document.getElementById('pin')?.focus();break;
+  case 'sound':{const on=FX.toggleSound();nav();toast(on?'Zvuky zapnuté.':'Zvuky vypnuté.');break}
+  case 'nav':if(S.crop){URL.revokeObjectURL(S.crop.url);S.crop=null}
+    if(d.v==='person'&&S.view==='family'&&S.members[d.id]){FX.unwrap(col(S.members[d.id].color));S.rise=true}
+    S.view=d.v;S.target=d.id||null;S.editing=null;render();scrollTo(0,0);break;
+  case 'pick':{
+    const orn=document.querySelector(`.orn[data-id="${CSS.escape(d.id)}"]`),hang=orn?.closest('.hang');
+    if(orn&&!FX.reduced()){orn.classList.add('chosen');hang.classList.add('party');await new Promise(r=>setTimeout(r,650))}
+    S.pinFor=d.id;S.pinErr='';delete S.drafts.pin;render();document.getElementById('pin')?.focus();break}
   case 'unpick':S.pinFor=null;render();break;
   case 'login':{
     try{await api('POST','/api/login',{id:S.pinFor,pin:String(S.drafts.pin||'')});S.pinFor=null;S.view='family';delete S.drafts.pin;await refresh(true)}
@@ -332,7 +369,8 @@ async function act(a,d){
   case 'logout':await api('POST','/api/logout').catch(()=>{});S.me=null;S.version=null;S.pinFor=null;S.view='family';await loadPublic().catch(()=>{});render();break;
   case 'setup':{const n=g('su-name'),p=g('su-pin');if(!n)return toast('Napiš své jméno.');if(!/^\d{4,6}$/.test(p))return toast('PIN má mít 4 až 6 číslic.');
     try{await api('POST','/api/setup',{name:n,pin:p});clr('su-');S.view='admin';await refresh(true);toast('Rodina založena. Teď přidej ostatní.')}catch(e){toast(e.message);await loadPublic().catch(()=>{});render()}break}
-  case 'add':{const p=d.p,secret=d.secret==='1',t=g(p+'-title');if(!t)return toast(secret?'Napiš nápad.':'Napiš, co si přeješ.');
+  case 'add':{const p=d.p,secret=d.secret==='1',t=g(p+'-title');if(!t&&!g(p+'-link'))return toast(secret?'Napiš nápad nebo vlož odkaz.':'Napiš, co si přeješ, nebo vlož odkaz.');
+    if(g(p+'-link'))[3000,7000,12000].forEach(ms=>setTimeout(()=>refresh(),ms));
     if(await w('POST','/api/items',{owner:d.owner,secret,title:t,link:g(p+'-link'),price:g(p+'-price'),prio:+(S.drafts[p+'-prio']||2),note:g(p+'-note')})){clr(p+'-');S.openForm[p]=false;render();toast(secret?'Tajný nápad přidán.':'Přání přidáno.')}break}
   case 'free':S.onlyFree=d.v==='1';render();break;
   case 'close-form':S.openForm[d.p]=false;render();break;
@@ -343,8 +381,8 @@ async function act(a,d){
     const t=v('title',it.title);if(!t)return toast('Název nesmí být prázdný.');
     if(await w('PATCH','/api/items/'+encodeURIComponent(d.id),{title:t,link:v('link',it.link||''),price:v('price',it.price??''),prio:+v('prio',it.prio||2),note:v('note',it.note||'')})){clr(p);S.editing=null;render();toast('Uloženo.')}break}
   case 'remove':{const it=S.items[d.id];if(!it)return;ask(`Odebrat „${it.title}“?`,()=>w('DELETE','/api/items/'+encodeURIComponent(d.id)));break}
-  case 'claim':{const xy=lastXY;lastStamp=d.id;if(await w('POST','/api/claims',{item:d.id,status:d.s,join:d.join==='1'})){if(d.s==='bought')sparks(...xy);toast(d.join==='1'?'Přidal(a) ses ke společnému dárku.':d.s==='bought'?'Hotovo, máš koupeno!':'Zabráno, nikdo jiný to už nekoupí.')}else lastStamp=null;break}
-  case 'status':{const xy=lastXY;const c=S.claims[d.id];if(c)lastStamp=c.item;if(await w('PATCH','/api/claims/'+encodeURIComponent(d.id),{status:d.s})&&d.s==='bought')sparks(...xy);break}
+  case 'claim':{const xy=lastXY;lastStamp=d.id;if(await w('POST','/api/claims',{item:d.id,status:d.s,join:d.join==='1'})){FX.bell();setTimeout(FX.thud,380);if(d.s==='bought')sparks(...xy);toast(d.join==='1'?'Přidal(a) ses ke společnému dárku.':d.s==='bought'?'Hotovo, máš koupeno!':'Zabráno, nikdo jiný to už nekoupí.')}else lastStamp=null;break}
+  case 'status':{const xy=lastXY;const c=S.claims[d.id];if(c)lastStamp=c.item;if(await w('PATCH','/api/claims/'+encodeURIComponent(d.id),{status:d.s})){FX.thud();if(d.s==='bought')sparks(...xy)}break}
   case 'seen':await w('PATCH','/api/claims/'+encodeURIComponent(d.id),{seen:true});break;
   case 'unclaim':await w('DELETE','/api/claims/'+encodeURIComponent(d.id));break;
   case 'toggle-notes':S.openNotes[d.id]=!S.openNotes[d.id];render();break;
@@ -392,6 +430,7 @@ async function boot(){
   if(!S.me&&!S.ready){try{await loadPublic();S.ready=true;S.loadErr=''}catch(e){S.loadErr=e.message}render()}
 }
 setInterval(()=>{if(!document.hidden&&S.me)refresh()},20000);
+FX.setSky();setInterval(()=>{FX.setSky();heroStats()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.me)refresh()});
 boot();
 }

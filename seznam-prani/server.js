@@ -5,6 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
+const https = require('node:https');
+const dns = require('node:dns');
+const net = require('node:net');
 
 const PORT = +process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -30,6 +33,12 @@ const PHOTO_DIR = path.join(DATA_DIR, 'photos');
 fs.mkdirSync(PHOTO_DIR, { recursive: true });
 const photoUrl = (f) => f ? '/photos/' + f : '';
 const removePhoto = (f) => { if (f && /^[\w-]+\.(webp|jpg)$/.test(f)) fs.rm(path.join(PHOTO_DIR, f), () => {}); };
+
+for (const [col, def] of [['image', "TEXT DEFAULT ''"], ['auto_title', 'INTEGER DEFAULT 0']])
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name=?").get(col)) db.exec(`ALTER TABLE items ADD COLUMN ${col} ${def}`);
+const PREVIEW_DIR = path.join(DATA_DIR, 'previews');
+fs.mkdirSync(PREVIEW_DIR, { recursive: true });
+const removePreview = (f) => { if (f && /^[\w-]+\.(webp|jpg|png|gif)$/.test(f)) fs.rm(path.join(PREVIEW_DIR, f), () => {}); };
 
 const q = (sql) => db.prepare(sql);
 const all = (sql, ...a) => q(sql).all(...a);
@@ -62,7 +71,7 @@ const fail = (key) => { const f = fails.get(key); const n = f && f.until > now()
 // ---------- pomocné ----------
 const clean = (s, max = 300) => String(s ?? '').trim().slice(0, max);
 const num = (v) => { if (v === null || v === undefined || v === '') return null; const m = String(v).replace(/\s/g, '').match(/\d+/); return m ? Math.min(+m[0], 1e9) : null; };
-const normLink = (s) => { s = clean(s, 1000); if (!s) return ''; if (/^http:\/\//i.test(s)) s = 'https://' + s.slice(7); if (!/^https:\/\//i.test(s)) s = 'https://' + s; return s; };
+const normLink = (s) => { s = clean(s, 1000); if (!s) return ''; if (!/^https?:\/\//i.test(s)) s = 'https://' + s.replace(/^[a-z]+:\/*/i, ''); try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
 const member = (id) => one('SELECT * FROM members WHERE id=?', id);
 const setting = (k) => one('SELECT value FROM settings WHERE key=?', k)?.value;
 const revealed = () => setting('revealed') === '1';
@@ -72,6 +81,122 @@ class HttpError extends Error { constructor(code, msg, extra) { super(msg); this
 const bad = (msg) => { throw new HttpError(400, msg); };
 const forbid = (msg = 'Na tohle nemáš oprávnění.') => { throw new HttpError(403, msg); };
 const notFound = () => { throw new HttpError(404, 'Nenalezeno.'); };
+
+// ---------- náhledy produktů z odkazů ----------
+// Server si stránku obchodu stáhne sám, ale nikdy ne z vnitřní sítě (ochrana proti zneužití).
+const ALLOW_PRIVATE = process.env.ALLOW_PRIVATE_PREVIEW === '1';
+function isPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  const l = ip.toLowerCase();
+  if (l.startsWith('::ffff:')) {
+    const r = l.slice(7);
+    if (net.isIPv4(r)) return isPrivateIp(r);
+    const g = r.split(':'); if (g.length !== 2) return true;
+    const n = (parseInt(g[0], 16) << 16 >>> 0) + parseInt(g[1], 16);
+    return isPrivateIp([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.'));
+  }
+  if (/^(::|0:0:0:0:0:0:)(\d|$)/.test(l) && l !== '::') return true;   // IPv4-kompatibilní zápis
+  return l === '::1' || l === '::' || /^(fc|fd|fe[89ab]|ff)/.test(l);
+}
+function safeLookup(host, opts, cb) {
+  if (typeof opts === 'function') { cb = opts; opts = {}; }
+  dns.lookup(host, { all: true }, (err, addrs) => {
+    if (err) return cb(err);
+    const ok = addrs.filter(a => ALLOW_PRIVATE || !isPrivateIp(a.address));
+    if (!ok.length) return cb(new Error('Adresa není povolená.'));
+    if (opts && opts.all) return cb(null, ok);
+    cb(null, ok[0].address, ok[0].family);
+  });
+}
+function fetchSafe(u, max, accept, hop = 0) {
+  return new Promise((resolve, reject) => {
+    let url; try { url = new URL(u); } catch { return reject(new Error('bad url')); }
+    if (!/^https?:$/.test(url.protocol)) return reject(new Error('proto'));
+    if (url.port && !['80', '443'].includes(url.port) && !ALLOW_PRIVATE) return reject(new Error('port'));
+    // adresa zadaná přímo číslem se přes DNS nepřekládá, proto ji kontrolujeme zvlášť
+    const host = url.hostname.replace(/^\[|\]$/g, '');
+    if (net.isIP(host) && !ALLOW_PRIVATE && isPrivateIp(host)) return reject(new Error('Adresa není povolená.'));
+    if (/^(localhost|.*\.local|.*\.internal|.*\.localhost)$/i.test(host) && !ALLOW_PRIVATE) return reject(new Error('Adresa není povolená.'));
+    const mod = url.protocol === 'https:' ? https : http;
+    const req = mod.request(url, { method: 'GET', lookup: safeLookup, timeout: 8000, headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+      'Accept': accept, 'Accept-Language': 'cs,en;q=0.8' } }, (r) => {
+      if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location) {
+        r.resume(); if (hop >= 4) return reject(new Error('redirects'));
+        return fetchSafe(new URL(r.headers.location, url).href, max, accept, hop + 1).then(resolve, reject);
+      }
+      if (r.statusCode !== 200) { r.resume(); return reject(new Error('status ' + r.statusCode)); }
+      const chunks = []; let n = 0, done = false;
+      r.on('data', (c) => { if (done) return; n += c.length; chunks.push(c); if (n > max) { done = true; req.destroy(); resolve({ body: Buffer.concat(chunks), headers: r.headers, url: url.href, truncated: true }); } });
+      r.on('end', () => { if (!done) resolve({ body: Buffer.concat(chunks), headers: r.headers, url: url.href }); });
+      r.on('error', (e) => { if (!done) reject(e); });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+const decodeEntities = (s) => String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+  const l = e.toLowerCase();
+  if (l[0] === '#') return String.fromCodePoint(l[1] === 'x' ? parseInt(l.slice(2), 16) : parseInt(l.slice(1), 10));
+  return { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', reg: '®', copy: '©', trade: '™', ndash: '–', mdash: '—', hellip: '…', bdquo: '„', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', laquo: '«', raquo: '»', times: '×', euro: '€' }[l] || m;
+}).replace(/\s+/g, ' ').trim();
+function metaContent(html, names) {
+  for (const n of names) {
+    const re = new RegExp(`<meta[^>]+(?:property|name|itemprop)\\s*=\\s*["']${n.replace(/[:.]/g, '\\$&')}["'][^>]*>`, 'i');
+    const tag = html.match(re);
+    if (tag) { const c = tag[0].match(/content\s*=\s*["']([^"']*)["']/i); if (c && c[1].trim()) return decodeEntities(c[1]); }
+  }
+  return '';
+}
+const imageExt = (b) => b[0] === 0xff && b[1] === 0xd8 ? 'jpg' : b.slice(0, 4).toString('hex') === '89504e47' ? 'png'
+  : b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'webp' : b.slice(0, 4).toString() === 'GIF8' ? 'gif' : '';
+async function linkPreview(link) {
+  const page = await fetchSafe(link, 900e3, 'text/html,application/xhtml+xml');
+  const ct = String(page.headers['content-type'] || '');
+  let html = '', imgUrl = '';
+  if (/^image\//i.test(ct)) imgUrl = page.url;
+  else {
+    const cs = (ct.match(/charset=([\w-]+)/i) || [])[1] || (page.body.slice(0, 4000).toString('latin1').match(/<meta[^>]+charset=["']?([\w-]+)/i) || [])[1] || 'utf-8';
+    try { html = new TextDecoder(cs.toLowerCase()).decode(page.body); } catch { html = page.body.toString('utf8'); }
+    imgUrl = metaContent(html, ['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src']) || ((html.match(/<link[^>]+rel=["']image_src["'][^>]*>/i) || [''])[0].match(/href=["']([^"']+)/i) || [])[1] || '';
+  }
+  const title = (metaContent(html, ['og:title', 'twitter:title']) || decodeEntities((html.match(/<title[^>]*>([^<]{1,300})/i) || [])[1] || '')).slice(0, 200);
+  let priceRaw = metaContent(html, ['product:price:amount', 'og:price:amount', 'price']);
+  if (!priceRaw) { const m = html.match(/"price"\s*:\s*"?(\d[\d\s.,]*)/); if (m) priceRaw = m[1]; }
+  const price = priceRaw ? Math.round(parseFloat(priceRaw.replace(/\s/g, '').replace(/,(\d{1,2})$/, '.$1').replace(/,/g, ''))) || null : null;
+  let image = null;
+  if (imgUrl) {
+    const im = await fetchSafe(new URL(imgUrl, page.url).href, 3e6, 'image/avif,image/webp,image/png,image/jpeg,image/*').catch(() => null);
+    if (im && !im.truncated) { const ext = imageExt(im.body); if (ext) image = { buf: im.body, ext }; }
+  }
+  return { title, price: price && price > 0 && price < 1e8 ? price : null, image };
+}
+const previewing = new Set();
+async function refreshPreview(itemId) {
+  const it = one('SELECT * FROM items WHERE id=?', itemId);
+  if (!it || !it.link || previewing.has(itemId)) return;
+  previewing.add(itemId);
+  try {
+    const p = await linkPreview(it.link);
+    const cur = one('SELECT * FROM items WHERE id=?', itemId);
+    if (!cur || cur.link !== it.link) return;           // mezitím se změnilo nebo smazalo
+    let file = cur.image;
+    if (p.image) {
+      file = itemId + '-' + crypto.randomBytes(5).toString('hex') + '.' + p.image.ext;
+      fs.writeFileSync(path.join(PREVIEW_DIR, file), p.image.buf);
+      if (cur.image && cur.image !== file) removePreview(cur.image);
+    }
+    run('UPDATE items SET image=?, title=CASE WHEN auto_title=1 AND ?<>\'\' THEN ? ELSE title END, auto_title=CASE WHEN auto_title=1 AND ?<>\'\' THEN 0 ELSE auto_title END, price=COALESCE(price, ?) WHERE id=?',
+      file || '', p.title, p.title, p.title, p.price, itemId);
+    bump();
+  } catch (e) {
+    console.log('Náhled odkazu se nepovedl:', it.link, e.message);
+  } finally { previewing.delete(itemId); }
+}
 
 // ---------- stav viditelný pro konkrétního člověka ----------
 function stateFor(me) {
@@ -83,7 +208,7 @@ function stateFor(me) {
     if (i.owner === me.id) return !i.removed && (!i.secret || rev);   // u sebe: žádné tajné nápady ani stažené
     if (i.removed) return myClaimItems.has(i.id);                      // stažené vidí jen ten, kdo ho má zabrané
     return true;
-  }).map(i => ({ id: i.id, owner: i.owner, title: i.title, link: i.link, price: i.price, prio: i.prio, note: i.note, secret: !!i.secret, addedBy: i.added_by, at: i.created, editedAt: i.edited, removed: !!i.removed }));
+  }).map(i => ({ id: i.id, owner: i.owner, title: i.title, link: i.link, price: i.price, prio: i.prio, note: i.note, secret: !!i.secret, addedBy: i.added_by, image: i.image ? '/previews/' + i.image : '', at: i.created, editedAt: i.edited, removed: !!i.removed }));
   const visible = new Set(items.map(i => i.id));
   const ownerOf = Object.fromEntries(items.map(i => [i.id, i.owner]));
   // rezervace a poznámky k vlastním přáním server vůbec nepošle (kromě rezervací po odhalení)
@@ -158,10 +283,16 @@ route('POST', '/api/items', true, ({ me, body }) => {
   const owner = String(body.owner || ''), secret = !!body.secret;
   if (!member(owner)) bad('Neznámý člen rodiny.');
   if (secret ? owner === me.id : !canEditList(me, owner)) forbid();
-  const title = clean(body.title, 200); if (!title) bad('Napiš, co si přeješ.');
-  run('INSERT INTO items(id,owner,title,link,price,prio,note,secret,added_by,created) VALUES(?,?,?,?,?,?,?,?,?,?)',
-    nid(), owner, title, normLink(body.link), num(body.price), [1, 2, 3].includes(+body.prio) ? +body.prio : 2, clean(body.note, 500), secret ? 1 : 0, me.id, now());
-  bump(); return { ok: true };
+  const link = normLink(body.link);
+  let title = clean(body.title, 200), auto = 0;
+  if (!title && link) { try { title = new URL(link).hostname.replace(/^www\./, ''); auto = 1; } catch {} }
+  if (!title) bad('Napiš, co si přeješ, nebo vlož odkaz.');
+  const id = nid();
+  run('INSERT INTO items(id,owner,title,link,price,prio,note,secret,added_by,created,auto_title) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+    id, owner, title, link, num(body.price), [1, 2, 3].includes(+body.prio) ? +body.prio : 2, clean(body.note, 500), secret ? 1 : 0, me.id, now(), auto);
+  bump();
+  if (link) refreshPreview(id);
+  return { ok: true };
 });
 
 const itemEditable = (me, it) => it.secret ? it.added_by === me.id : canEditList(me, it.owner);
@@ -173,6 +304,11 @@ route('PATCH', '/api/items/:id', true, ({ me, body, p }) => {
   run('UPDATE items SET title=?,link=?,price=?,prio=?,note=?,edited=? WHERE id=?',
     title, body.link !== undefined ? normLink(body.link) : it.link, body.price !== undefined ? num(body.price) : it.price,
     [1, 2, 3].includes(+body.prio) ? +body.prio : it.prio, body.note !== undefined ? clean(body.note, 500) : it.note, now(), it.id);
+  const newLink = body.link !== undefined ? normLink(body.link) : it.link;
+  if (newLink !== it.link) {
+    run("UPDATE items SET image='', auto_title=0 WHERE id=?", it.id); removePreview(it.image);
+    if (newLink) refreshPreview(it.id);
+  }
   bump(); return { ok: true };
 });
 
@@ -181,7 +317,7 @@ route('DELETE', '/api/items/:id', true, ({ me, p }) => {
   if (!itemEditable(me, it)) forbid();
   // když už to někdo zabral, jen "stáhneme" – kupující se to dozví, majitel nic nepozná
   if (one('SELECT 1 FROM claims WHERE item=?', it.id)) run('UPDATE items SET removed=1, edited=? WHERE id=?', now(), it.id);
-  else run('DELETE FROM items WHERE id=?', it.id);
+  else { run('DELETE FROM items WHERE id=?', it.id); removePreview(it.image); }
   bump(); return { ok: true };
 });
 
@@ -335,6 +471,11 @@ const server = http.createServer(async (req, res) => {
     if (err) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': ph[2] === 'webp' ? 'image/webp' : 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' }); res.end(buf);
   });
+  const pv = /^\/previews\/([\w-]+\.(webp|jpg|png|gif))$/.exec(url.pathname);
+  if (pv) return fs.readFile(path.join(PREVIEW_DIR, pv[1]), (err, buf) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': { webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif' }[pv[2]], 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'" }); res.end(buf);
+  });
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
 
   const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
@@ -368,6 +509,8 @@ function backup() {
     const old = fs.readdirSync(path.join(DATA_DIR, 'backups')).filter(f => /^vanoce-.*\.db$/.test(f)).sort().slice(0, -BACKUP_KEEP);
     old.forEach(f => fs.unlinkSync(path.join(DATA_DIR, 'backups', f)));
     run('DELETE FROM sessions WHERE expires<?', now());
+    const used = new Set(all("SELECT image FROM items WHERE image<>''").map(r => r.image));
+    for (const f of fs.readdirSync(PREVIEW_DIR)) if (!used.has(f)) removePreview(f);
   } catch (e) { console.error('Záloha selhala:', e.message); }
 }
 backup(); setInterval(backup, 6 * 3600e3);

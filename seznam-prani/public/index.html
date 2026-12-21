@@ -54,17 +54,24 @@ a{color:var(--red);font-weight:800;text-underline-offset:3px}
 #nav button:hover{background:#ffffff24}
 #nav button:active{transform:translateY(1px)}
 #nav button[aria-current=page]{background:linear-gradient(#f2c868,#dca23a);border-color:#f6d27a;color:#3a2603;box-shadow:0 4px 14px -4px #e2ae4599}
-#nav .out{margin-inline-start:auto;border-color:transparent;background:none;color:#b9d1c4;font-weight:700}
+#nav .out{margin-inline-start:auto;border-color:transparent;background:none;color:#ffffffc9;font-weight:700}
 .scene{position:relative;height:128px;margin-top:4px}
 .scene svg{position:absolute;left:0;bottom:0;width:100%;display:block}
 </style>
 <header class="hero">
-  <div class="stars"></div><div class="moon"></div><div class="snow" id="snow"></div>
+  <div class="stars"></div><div class="moon orb"></div><div class="snow" id="snow"></div>
+  <div id="sleigh" class="sleigh" hidden aria-hidden="true"><svg viewBox="0 0 260 70" width="220"><g fill="currentColor">
+    <path d="M150 44h70c10 0 16-8 18-16l3-10h-8l-3 10c-1 5-5 8-10 8h-60z"/><path d="M146 52h92c6 0 10-4 12-8h6c-2 8-9 14-18 14h-92z"/><path d="M168 30h40l-6 14h-34z"/><circle cx="186" cy="22" r="8"/><path d="M180 22l6-14 6 14z"/>
+    <path d="M150 40c-20-2-40 0-56 6" stroke="currentColor" stroke-width="1.6" fill="none"/>
+    <g><ellipse cx="80" cy="40" rx="18" ry="8"/><path d="M64 38l-10-10 4-2 10 8M94 36l8-10 4 2-8 10"/><path d="M66 44l-8 10M72 45l-2 11M88 45l4 11M93 43l10 8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M96 34c4-6 10-8 14-6l-2 6c-4 0-8 2-10 4z"/><path d="M104 26l-4-10M104 26l6-8M100 20l-4-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="111" cy="31" r="2.5" fill="#ff5a4e"/></g>
+    <g transform="translate(-56 6)"><ellipse cx="80" cy="40" rx="18" ry="8"/><path d="M66 44l-10 8M72 45l-4 11M88 45l6 10M93 43l12 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M96 34c4-6 10-8 14-6l-2 6c-4 0-8 2-10 4z"/><path d="M104 26l-4-10M104 26l6-8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+  </g></svg></div>
   <div class="wrap">
     <span class="kicker">naše rodina</span>
     <h1>Vánoční přání</h1>
     <p class="sub">Napiš, co by tě potěšilo, a vyber dárky pro ostatní. Co je zabrané, vidí všichni, jen ne ten, komu dárek patří.</p>
     <nav id="nav" aria-label="Hlavní menu"></nav>
+    <div id="hero-stats" class="hero-stats" aria-live="polite"></div>
   </div>
   <div class="scene" aria-hidden="true">
     <svg height="120" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0 70 C180 30 320 60 470 48 S780 20 940 46 1120 40 1200 30 V120 H0Z" fill="#0e3022"/></svg>
@@ -74,7 +81,7 @@ a{color:var(--red);font-weight:800;text-underline-offset:3px}
       <g fill="#eef5f0"><path d="M38 34 46 24 54 34 46 31Z"/><path d="M31 48 37 42 41 47 46 44 51 47 55 42 61 48 53 51 46 48 39 51Z"/><path d="M25 70 32 63 38 68 46 65 54 68 60 63 67 70 57 73 46 70 35 73Z"/><path d="M18 94 27 86 35 91 46 88 57 91 65 86 74 94 61 97 46 94 31 97Z"/>
       <path d="M198 39 205 32 212 39 205 37Z"/><path d="M191 54 197 49 205 52 213 49 219 54 210 57 205 55 200 57Z"/><path d="M185 74 192 68 205 71 218 68 225 74 214 77 205 75 196 77Z"/><path d="M178 96 187 89 205 92 223 89 232 96 219 99 205 97 191 99Z"/>
       <path d="M111 64 117 58 123 61 129 58 135 64 127 66 123 64 119 66Z"/><path d="M106 80 113 74 123 77 133 74 140 80 131 82 123 80 115 82Z"/><path d="M100 98 108 92 123 95 138 92 146 98 135 100 123 98 111 100Z"/></g>
-      <g><rect x="150" y="84" width="22" height="20" fill="#0f3326"/><path d="M146 86 161 72 176 86Z" fill="#eef5f0"/><rect x="156" y="90" width="6" height="7" rx="1" fill="#f6d27a"/></g>
+      <g><rect x="150" y="84" width="22" height="20" fill="#0f3326"/><path d="M146 86 161 72 176 86Z" fill="#eef5f0"/><rect class="win" x="156" y="90" width="6" height="7" rx="1" fill="#f6d27a"/></g>
     </pattern></defs><rect width="100%" height="104" fill="url(#firs)"/></svg>
     <svg height="54" viewBox="0 0 1200 54" preserveAspectRatio="none"><path d="M0 26 C220 2 420 34 640 18 S1000 4 1200 22 V54 H0Z" fill="var(--bg)"/></svg>
   </div>
@@ -118,7 +125,6 @@ label .in{color:var(--ink);font-weight:500}
 /* přihlášení: ozdoby visící na girlandě */
 .hang{display:flex;flex-wrap:wrap;justify-content:center;row-gap:18px;margin-top:16px}
 .orn{display:grid;justify-items:center;background:
-   radial-gradient(circle,#f6d27a 0 3.5px,#0000 4.5px) 0 -3px/24px 9px repeat-x,
    linear-gradient(var(--gold2),var(--gold2)) 0 0/100% 3px no-repeat;
   border:0;cursor:pointer;color:var(--ink);padding:0 16px 8px;font:800 19px 'Baloo 2',sans-serif}
 .orn .ph{width:58px;height:58px;border-radius:50%;overflow:hidden;position:relative;z-index:1;margin-bottom:4px}
@@ -192,7 +198,7 @@ label .in{color:var(--ink);font-weight:500}
 .warn{padding:10px 14px;border-radius:12px;background:light-dark(#fdf0cf,#3a2f12);color:light-dark(#674500,#f3cf7c);font-size:15px;font-weight:600}
 .notes{border-top:1px dashed var(--line);padding-top:10px;display:grid;gap:8px}
 .notes p{margin:0;font-size:15px}
-.notes form{display:flex;gap:8px}
+.notes form{display:flex;gap:8px}.notes form .btn{white-space:nowrap}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative;z-index:1}
 .actions .sp{flex:1}
 @media(max-width:520px){.stamp{font-size:18px;right:12px}.item.taken .top{padding-right:100px}}
@@ -244,6 +250,116 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
 .gift .name .bauble{filter:drop-shadow(0 2px 3px #0003);margin-top:-6px}
 .who .face{margin:10px 4px}.grp .face{margin:2px}
 
+/* ===== obloha podle denní doby ===== */
+.hero{transition:background 1.5s}
+.hero.sky-morning{background:linear-gradient(180deg,#2b4f86 0%,#6f8fc4 42%,#e7b3b0 78%,#f5d3a6 100%)}
+.hero.sky-day{background:linear-gradient(180deg,#1f5f9e 0%,#4f8fcb 50%,#9cc8e8 100%)}
+.hero.sky-dusk{background:linear-gradient(180deg,#26285c 0%,#6b3f78 38%,#d0685a 72%,#f2b46a 100%)}
+.hero:not(.sky-night) .stars{opacity:0}.hero.sky-dusk .stars{opacity:.35}
+.stars{transition:opacity 1.5s}
+.orb{transition:all 1.5s}
+.hero.sky-morning .orb{top:auto;bottom:150px;right:auto;left:12%;width:64px;height:64px;background:radial-gradient(circle,#fff8e7,#ffe1a6 60%,#ffc879);box-shadow:0 0 60px 26px #ffd9a14d}
+.hero.sky-day .orb{top:26px;right:14%;width:70px;height:70px;background:radial-gradient(circle,#fffdf3,#fff2c2 55%,#ffe08a);box-shadow:0 0 70px 30px #fff4c466,0 0 160px 60px #fff4c433}
+.hero.sky-dusk .orb{top:auto;bottom:120px;right:20%;width:96px;height:96px;background:radial-gradient(circle,#fff0cf,#ffb36b 55%,#f07d4a);box-shadow:0 0 80px 40px #ff9a5a55}
+.hero:not(.sky-night):not(.sky-dusk) .sub{color:#f2f7fb}
+.hero.sky-day .kicker,.hero.sky-morning .kicker{color:#ffe7a8}
+.hero.sky-day .win,.hero.sky-morning .win{fill:#2c4a57}
+.win{filter:drop-shadow(0 0 3px #f6d27a)}
+.sleigh{position:absolute;top:22%;left:0;z-index:2;color:#f6e7b3;opacity:.9;animation:fly 26s linear infinite;filter:drop-shadow(0 0 6px #f6e7b399)}
+.hero.sky-day .sleigh,.hero.sky-morning .sleigh{color:#1b3550;filter:none}
+@keyframes fly{0%{transform:translate(110vw,30px) rotate(-4deg)}55%{transform:translate(-260px,-10px) rotate(-4deg)}100%{transform:translate(-260px,-10px)}}
+@media(max-width:600px){.hero.sky-morning .orb,.hero.sky-dusk .orb{bottom:auto;top:24px;right:18px;left:auto;width:54px;height:54px}.hero.sky-day .orb{width:52px;height:52px;right:18px;top:22px}}
+
+/* odpočet a postup */
+.hero-stats{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.hero-stats:empty{display:none}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:7px 16px 7px 10px;border-radius:99px;background:#00000026;border:1px solid #ffffff26;color:#fff;font-weight:700;font-size:15px;backdrop-filter:blur(2px)}
+.pill b{color:#f6d27a}
+.pill.festive{background:linear-gradient(90deg,#c0272d,#e2ae45);border-color:#f6d27a}
+.ring{width:28px;height:28px}
+#nav .snd{width:44px;padding:0;display:inline-grid;place-items:center}
+#nav .snd[aria-pressed=true]{background:#ffffff2e;color:#f6d27a}
+
+/* ===== světýlka na šňůře u přihlášení ===== */
+.orn{position:relative}
+.bulbs{position:absolute;left:0;right:0;top:-5px;display:flex;justify-content:space-around;pointer-events:none}
+.bulbs i{width:9px;height:12px;border-radius:50% 50% 45% 45%;background:var(--k);box-shadow:0 0 8px 2px var(--k);animation:twinkle 2.4s ease-in-out infinite}
+.b0{--k:#ff5a4e;animation-delay:0s!important}.b1{--k:#f6d27a;animation-delay:.6s!important}.b2{--k:#4fd18b;animation-delay:1.2s!important}.b3{--k:#6fb6ff;animation-delay:1.8s!important}
+@keyframes twinkle{0%,100%{opacity:1}50%{opacity:.35;box-shadow:0 0 2px 0 var(--k)}}
+.hang.party .bulbs i{animation-duration:.35s}
+.orn.chosen .bauble{animation:glowpop .65s ease-out forwards}
+.hang.party .orn:not(.chosen){opacity:.55;transition:opacity .4s}
+@keyframes glowpop{0%{filter:drop-shadow(0 4px 6px #0003)}60%{filter:drop-shadow(0 0 18px #f6d27a) drop-shadow(0 0 30px #f6d27a);transform:scale(1.12)}100%{filter:drop-shadow(0 0 22px #f6d27a);transform:scale(1.08)}}
+.orn .dangle{animation:sway 5s ease-in-out infinite;animation-delay:calc(var(--h) * -37ms)}
+@keyframes sway{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}}
+
+/* ===== rodina: strom ===== */
+.fam{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.fam{grid-template-columns:minmax(0,1fr)}}
+.fam-list h3{margin:8px 0 46px}
+.fam-list .gifts{grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))}
+.tree{max-width:560px;margin:0 auto}
+.tree-stage{position:relative;aspect-ratio:600/700;color:var(--ink)}
+.tree-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.star{transform-origin:300px 50px;animation:starpulse 3s ease-in-out infinite}
+.star-glow{animation:glowpulse 3s ease-in-out infinite;transform-origin:300px 50px}
+@keyframes starpulse{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.06) rotate(4deg)}}
+@keyframes glowpulse{0%,100%{opacity:.7;transform:scale(.9)}50%{opacity:1;transform:scale(1.15)}}
+.lights .bulb{fill:var(--k);filter:drop-shadow(0 0 5px var(--k));animation:twinkle 2.6s ease-in-out infinite}
+.lights .b0{--k:#ff5a4e}.lights .b1{--k:#f6d27a}.lights .b2{--k:#7fe3a8}.lights .b3{--k:#7cc0ff}
+.torn{position:absolute;transform:translateX(-50%);display:grid;justify-items:center;background:none;border:0;padding:0;cursor:pointer;width:12.5%;transform-origin:50% 0;animation:sway 4.5s ease-in-out infinite;animation-delay:calc(var(--d) * -1)}
+.torn .str{width:2px;height:calc(var(--h) * .5);min-height:6px;background:#e2ae45;margin-bottom:-6%}
+.torn .bauble{width:100%;height:auto;transition:transform .25s}
+.torn:hover .bauble,.torn:focus-visible .bauble{transform:scale(1.12);filter:drop-shadow(0 0 14px #f6d27a)}
+.ttag{margin-top:-2px;font:700 clamp(14px,2.6vw,20px)/1 Caveat,cursive;background:#fffdf6;color:#1b211d;padding:2px 8px 3px;border-radius:4px;box-shadow:0 2px 4px #0003;transform:rotate(-4deg);white-space:nowrap}
+.under{position:absolute;left:4%;right:4%;bottom:2.5%;display:flex;justify-content:center;align-items:flex-end;flex-wrap:wrap-reverse;gap:2px 4px;pointer-events:none}
+.pgift{position:relative;width:calc(var(--w) * .9);height:calc(var(--h) * .9);background:var(--c);border-radius:4px;transform:rotate(var(--t));box-shadow:inset 0 -5px 0 #0002,0 4px 6px -3px #0006;animation:drop .6s cubic-bezier(.3,1.5,.5,1) both;animation-delay:var(--d)}
+.pgift::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:6px;transform:translateX(-50%);background:var(--r);opacity:.9}
+.pgift::after{content:"";position:absolute;left:0;right:0;top:-3px;height:7px;border-radius:3px;background:var(--c);filter:brightness(1.12);box-shadow:inset 0 0 0 999px #ffffff14}
+@keyframes drop{from{transform:translateY(-40px) rotate(var(--t));opacity:0}}
+@media(max-width:600px){.pgift{width:calc(var(--w) * .6);height:calc(var(--h) * .6)}}
+.tree-cap{text-align:center;font-size:24px;color:var(--red);margin:4px 0 0}
+
+/* ===== rozbalení dárku ===== */
+.unwrap{position:fixed;inset:0;z-index:40;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle,#0f2c2288,#0f2c22cc);animation:ufade 1.2s ease forwards}
+.ubox{position:relative;width:170px;height:150px;animation:ushake .4s ease-in-out}
+.ubody{position:absolute;inset:40px 0 0;border-radius:10px;background:var(--c);box-shadow:inset 0 -10px 0 #0002,0 20px 40px -10px #000a;animation:ubody 1.2s ease forwards}
+.ubody::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:26px;transform:translateX(-50%);background:linear-gradient(90deg,#b9842a,#f6d27a 45%,#c99436)}
+.ulid{position:absolute;left:-10px;right:-10px;top:22px;height:34px;border-radius:8px;background:var(--c);filter:brightness(1.08);box-shadow:0 6px 10px -4px #0006;animation:ulid 1.2s cubic-bezier(.3,.1,.3,1) forwards}
+.ulid::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:26px;transform:translateX(-50%);background:linear-gradient(90deg,#b9842a,#f6d27a 45%,#c99436)}
+.ubow{position:absolute;left:50%;top:-34px;width:90px;transform:translateX(-50%)}
+.uribbon{position:absolute;top:30px;height:26px;width:60px;background:linear-gradient(#f6d27a,#c99436);border-radius:4px;opacity:0}
+.uribbon.l{left:20px;animation:uribl 1.2s ease forwards}.uribbon.r{right:20px;animation:uribr 1.2s ease forwards}
+@keyframes ushake{0%,100%{transform:rotate(0)}25%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}75%{transform:rotate(-2deg)}}
+@keyframes ulid{0%,30%{transform:none}70%{transform:translate(30px,-170px) rotate(28deg);opacity:1}100%{transform:translate(40px,-220px) rotate(40deg);opacity:0}}
+@keyframes uribl{0%,30%{opacity:0}40%{opacity:1}80%{transform:translate(-120px,20px) rotate(-30deg);opacity:0}100%{opacity:0}}
+@keyframes uribr{0%,30%{opacity:0}40%{opacity:1}80%{transform:translate(120px,20px) rotate(30deg);opacity:0}100%{opacity:0}}
+@keyframes ubody{0%,55%{transform:none;opacity:1}100%{transform:scale(1.6);opacity:0}}
+@keyframes ufade{0%,60%{opacity:1}100%{opacity:0}}
+.list.rise .item{animation:rise .55s cubic-bezier(.2,1.2,.4,1) both;animation-delay:calc(.75s + var(--i,0) * 90ms)}
+@keyframes rise{from{transform:translateY(40px) rotate(-2deg);opacity:0}}
+
+/* ===== papír, ruční písmo, provázek ===== */
+.item{background-color:var(--card);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .22 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:light){.item{background-color:#fffcf5}.item.taken{background-color:#f8f4ea}}
+.item .t.hand{font:700 clamp(26px,4vw,31px)/1.05 Caveat,cursive;letter-spacing:.01em}
+.item .string{position:absolute;left:-18px;top:6px;width:36px;height:40px;border:2px solid #b9842a;border-color:#b9842a transparent transparent #b9842a;border-radius:50% 0 0 0;transform:rotate(-20deg);opacity:.75;pointer-events:none}
+.item.has-img{grid-template-columns:96px minmax(0,1fr);column-gap:18px}
+.item.has-img>*:not(.thumb):not(.stamp):not(.string){grid-column:2}
+.thumb{grid-row:1/span 6;align-self:start;width:96px;height:96px;padding:5px 5px 14px;background:#fff;border-radius:4px;box-shadow:0 2px 6px #0003;transform:rotate(-3deg);margin-top:4px}
+.thumb img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
+@media(max-width:520px){.item.has-img{grid-template-columns:70px minmax(0,1fr);column-gap:12px}.thumb{width:70px;height:70px;padding:4px 4px 10px}}
+
+/* lístečky s izolepou */
+.stickies{display:flex;flex-wrap:wrap;gap:16px 14px;padding:10px 2px 4px}
+.sticky{position:relative;width:min(190px,100%);min-height:96px;padding:18px 14px 12px;background:linear-gradient(#fff3a6,#ffe97a);color:#3a3200;transform:rotate(var(--rot));box-shadow:0 8px 14px -8px #0006;display:grid;gap:6px;align-content:start}
+.sticky::before{content:"";position:absolute;left:50%;top:-9px;width:62px;height:20px;transform:translateX(-50%) rotate(-3deg);background:#ffffffa8;box-shadow:0 1px 2px #0002;backdrop-filter:blur(1px)}
+.sticky .hand{font-size:22px;line-height:1.1;overflow-wrap:anywhere}
+.sticky small{font-weight:800;opacity:.6}
+.sticky .x{position:absolute;right:4px;top:4px;width:30px;height:30px;border:0;background:none;font-size:20px;line-height:1;color:#3a3200;opacity:.55;cursor:pointer;border-radius:50%}
+.sticky .x:hover{opacity:1;background:#0000000f}
+.empty svg{width:150px}
+
 /* patička */
 .foot{margin-top:30px;height:90px;position:relative;overflow:hidden}
 .foot svg{position:absolute;bottom:0;left:0;width:100%;height:90px}
@@ -261,6 +377,7 @@ input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
   }
 }
 </script>
+<script src="/fx.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>
