@@ -11,7 +11,12 @@ const kc=n=>n==null?'':Number(n).toLocaleString('cs-CZ')+' Kč';
 const col=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#888';
 const pubMember=id=>S.pub.members.find(m=>m.id===id);
 const nm=id=>S.members[id]?.name||pubMember(id)?.name||'někdo';
-const bauble=(id,size=40)=>{const m=S.members[id]||pubMember(id),c=col(m?.color),L=esc(((m?.name||'?').trim()[0]||'?').toUpperCase());
+let bid=0;
+const okPhoto=u=>typeof u==='string'&&(/^\/photos\/[\w-]+\.(webp|jpg)$/.test(u)||/^data:image\/(webp|jpeg);base64,/.test(u));
+const bauble=(id,size=40,photo)=>{const m=S.members[id]||pubMember(id),c=col(m?.color),L=esc(((m?.name||'?').trim()[0]||'?').toUpperCase());
+  const ph=photo!==undefined?photo:m?.photo;
+  if(okPhoto(ph)){const k='bc'+(++bid);
+    return`<svg class="bauble" width="${size}" height="${Math.round(size*1.18)}" viewBox="0 0 100 118" aria-hidden="true"><clipPath id="${k}"><circle cx="50" cy="70" r="44"/></clipPath><path d="M50 0v10" stroke="#b9842a" stroke-width="3"/><circle cx="50" cy="70" r="46" fill="${c}"/><image href="${esc(ph)}" x="6" y="26" width="88" height="88" preserveAspectRatio="xMidYMid slice" clip-path="url(#${k})"/><circle cx="50" cy="70" r="45" fill="none" stroke="${c}" stroke-width="4"/><circle cx="50" cy="70" r="46" fill="url(#shine)" opacity=".55"/><ellipse cx="32" cy="46" rx="7" ry="12" fill="#fff" opacity=".35" transform="rotate(35 32 46)"/><rect x="38" y="9" width="24" height="15" rx="4" fill="url(#cap)"/></svg>`}
   return`<svg class="bauble" width="${size}" height="${Math.round(size*1.18)}" viewBox="0 0 100 118" aria-hidden="true"><path d="M50 0v10" stroke="#b9842a" stroke-width="3"/><rect x="38" y="9" width="24" height="15" rx="4" fill="url(#cap)"/><circle cx="50" cy="70" r="46" fill="${c}"/><path d="M6 60q44 22 88 0M8 84q42 16 84 0" stroke="#fff" stroke-opacity=".28" stroke-width="4" fill="none" stroke-dasharray="2 7" stroke-linecap="round"/><circle cx="50" cy="70" r="46" fill="url(#shine)"/><ellipse cx="33" cy="47" rx="9" ry="14" fill="#fff" opacity=".45" transform="rotate(35 33 47)"/><text x="50" y="86" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="42" fill="#fff" fill-opacity=".95">${L}</text></svg>`};
 const av=(id,cls='')=>bauble(id,cls==='lg'?84:36);
 const snowman=`<svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="112" rx="44" ry="6" fill="currentColor" opacity=".12"/><circle cx="60" cy="84" r="28" fill="#fff" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><circle cx="60" cy="44" r="19" fill="#fff" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><rect x="44" y="18" width="32" height="6" rx="2" fill="#1b211d"/><rect x="49" y="2" width="22" height="18" rx="3" fill="#1b211d"/><rect x="49" y="13" width="22" height="4" fill="#c0272d"/><circle cx="53" cy="41" r="2.4" fill="#1b211d"/><circle cx="67" cy="41" r="2.4" fill="#1b211d"/><path d="M60 46l12 3-12 2z" fill="#e8892c"/><path d="M42 58q18 8 36 0l-3 7q-15 6-30 0z" fill="#c0272d"/><path d="M68 62l6 14 6-3-7-12z" fill="#c0272d"/><circle cx="60" cy="78" r="2.4" fill="#1b211d"/><circle cx="60" cy="90" r="2.4" fill="#1b211d"/><path d="M33 76L14 62M87 76l19-14" stroke="#7a4b24" stroke-width="3" stroke-linecap="round"/></svg>`;
@@ -70,9 +75,9 @@ const plural=(n,a,b,c)=>n===1?a:n>=2&&n<=4?b:c;
 function nav(){
   const me=S.members[S.me];
   if(!S.ready||!me){navEl.innerHTML='';return}
-  const t=[['family','Rodina'],['mine','Můj seznam'],['buys','Moje nákupy']];
+  const t=[['family','Rodina'],['mine','Můj seznam'],['buys','Moje nákupy'],['profile','Můj profil']];
   if(me.admin)t.push(['admin','Správa rodiny']);
-  const cur=S.view==='person'?'family':S.view;
+  const cur=S.view==='person'?'family':S.view==='profile'&&S.target&&S.target!==S.me?'admin':S.view;
   navEl.innerHTML=t.map(([v,l])=>`<button data-act="nav" data-v="${v}"${cur===v?' aria-current="page"':''}>${l}</button>`).join('')+`<button class="out" data-act="logout">Odhlásit (${esc(me.name)})</button>`;
 }
 
@@ -106,7 +111,7 @@ function family(){
     const its=itemsOf(m.id).filter(i=>!i.removed);
     const taken=its.filter(i=>claimsOf(i.id).length).length, free=its.length-taken;
     const pct=its.length?Math.round(taken/its.length*100):0;
-    return`<button class="gift" style="--c:${col(m.color)}" data-act="nav" data-v="person" data-id="${esc(m.id)}"><span class="lid">${bow()}</span><span class="box"><span class="name">${esc(m.name)}${manages(m.id)?'<span class="tag">spravuješ</span>':''}</span><span class="bar"><i style="width:${pct}%"></i></span><small>${its.length?`${taken} z ${its.length} zabráno · ${free} ${plural(free,'volné','volná','volných')}`:'Zatím bez přání'}</small></span></button>`}).join('')}</div>`;
+    return`<button class="gift" style="--c:${col(m.color)}" data-act="nav" data-v="person" data-id="${esc(m.id)}"><span class="lid">${bow()}</span><span class="box"><span class="name">${bauble(m.id,34)}${esc(m.name)}${manages(m.id)?'<span class="tag">spravuješ</span>':''}</span><span class="bar"><i style="width:${pct}%"></i></span><small>${its.length?`${taken} z ${its.length} zabráno · ${free} ${plural(free,'volné','volná','volných')}`:'Zatím bez přání'}</small></span></button>`}).join('')}</div>`;
 }
 
 function addForm(p,owner,secret){
@@ -223,7 +228,7 @@ function admin(){
     <div class="ctl">
       <label>Seznam spravuje<select class="in" id="mgr-${esc(m.id)}" data-chg="mgr" data-id="${esc(m.id)}">${mgrOpts(m.managedBy||'',m.id)}</select></label>
       <form class="pinrow" data-act="reset-pin" data-id="${esc(m.id)}"><input class="in" id="rp-${esc(m.id)}" type="password" inputmode="numeric" maxlength="6" placeholder="nový PIN" aria-label="Nový PIN pro ${esc(m.name)}" autocomplete="new-password"><button class="btn" type="submit">Změnit PIN</button></form>
-      <div class="row"><label class="chk"><input type="checkbox" id="adm-${esc(m.id)}" data-chg="admin" data-id="${esc(m.id)}"${m.admin?' checked':''}> Správce</label>${m.id!==S.me?`<button class="btn ghost danger" data-act="del-member" data-id="${esc(m.id)}">Odebrat člena</button>`:''}</div>
+      <div class="row"><button class="btn sm" data-act="nav" data-v="profile" data-id="${esc(m.id)}">Profil a fotka</button><label class="chk"><input type="checkbox" id="adm-${esc(m.id)}" data-chg="admin" data-id="${esc(m.id)}"${m.admin?' checked':''}> Správce</label>${m.id!==S.me?`<button class="btn ghost danger" data-act="del-member" data-id="${esc(m.id)}">Odebrat člena</button>`:''}</div>
     </div></div>`).join('')}</div>
   <h3>Přidat člena</h3>
   <form class="form" data-act="add-member">
@@ -237,6 +242,64 @@ function admin(){
   <div class="reveal"><label class="chk"><input type="checkbox" id="reveal" data-chg="reveal"${S.settings.revealed?' checked':''}> Odhalit dárky: každý u sebe uvidí, kdo mu co dal, i tajné nápady. Zapni až po rozbalení.</label></div>`;
 }
 
+function profile(){
+  const me=S.members[S.me];
+  const id=S.target&&S.members[S.target]?S.target:S.me, m=S.members[id], self=id===S.me;
+  if(!self&&!me?.admin){S.view='family';return family()}
+  const iid=esc(id);
+  let photo;
+  if(S.crop&&S.crop.for===id){
+    photo=`<div class="cropbox"><canvas id="crop" width="560" height="560" aria-label="Náhled fotky, táhni pro posunutí"></canvas></div>
+    <label>Přiblížení<input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="${S.crop.zoom}"></label>
+    <p class="hint">Táhni fotku prstem nebo myší, aby obličej seděl do kolečka.</p>
+    <div class="row"><button class="btn pri" data-act="photo-save" data-id="${iid}">Uložit fotku</button><button class="btn ghost" data-act="photo-cancel">Zrušit</button></div>`;
+  }else{
+    photo=`<div class="pf-big">${bauble(id,150)}</div>
+    <div class="row" style="justify-content:center"><label class="btn gold file">${m.photo?'Vyměnit fotku':'Nahrát fotku'}<input type="file" id="photo-file" accept="image/*" data-id="${iid}"></label>${m.photo?`<button class="btn ghost danger" data-act="photo-del" data-id="${iid}">Odebrat fotku</button>`:''}</div>
+    <p class="hint" style="text-align:center">Fotka se ořízne do kolečka a ukáže se v ozdobě při přihlášení i u dárků.</p>`;
+  }
+  return`${self?'':`<button class="btn ghost" data-act="nav" data-v="admin">← Správa rodiny</button>`}
+  <div class="who">${av(id,'lg')}<div><span class="for">${self?'můj profil':'profil'}</span><h2>${esc(m.name)}</h2></div></div>
+  <div class="pf">
+    <section class="card pf-photo"><h3>Fotka</h3>${photo}</section>
+    <div class="pf-side">
+      <form class="card" data-act="pf-name" data-id="${iid}"><h3>Jméno</h3>
+        <label>Jak se má zobrazovat<input class="in" id="pf-name-${iid}" value="${esc(dv('pf-name-'+id,m.name))}" maxlength="60" autocomplete="off"></label>
+        <div><button class="btn pri" type="submit">Uložit jméno</button></div></form>
+      <form class="card" data-act="pf-pin" data-id="${iid}"><h3>PIN</h3>
+        ${self?`<label>Současný PIN<input class="in" id="pf-cur" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></label>`:`<p class="hint">Jako správce nastavuješ nový PIN bez znalosti starého. ${esc(m.name)} se tím odhlásí ze všech zařízení.</p>`}
+        <label>Nový PIN (4–6 číslic)<input class="in" id="pf-new" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+        <label>Nový PIN znovu<input class="in" id="pf-new2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+        <div><button class="btn pri" type="submit">Změnit PIN</button></div></form>
+    </div>
+  </div>`;
+}
+
+/* ---------- ořez fotky ---------- */
+function cropGeo(size){
+  const c=S.crop,iw=c.img.naturalWidth,ih=c.img.naturalHeight;
+  const sc=Math.max(size/iw,size/ih)*c.zoom,w=iw*sc,h=ih*sc,k=size/280;
+  const mx=(w-size)/2/k,my=(h-size)/2/k;
+  c.ox=Math.max(-mx,Math.min(mx,c.ox));c.oy=Math.max(-my,Math.min(my,c.oy));
+  return{w,h,x:(size-w)/2+c.ox*k,y:(size-h)/2+c.oy*k};
+}
+function paintCrop(ctx,size){const g=cropGeo(size);ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);ctx.imageSmoothingQuality='high';ctx.drawImage(S.crop.img,g.x,g.y,g.w,g.h)}
+function drawCrop(){const cv=document.getElementById('crop');if(cv&&S.crop)paintCrop(cv.getContext('2d'),cv.width)}
+function loadPhoto(file,forId){
+  if(!file)return;
+  if(!/^image\//.test(file.type))return toast('Tohle není obrázek.');
+  if(file.size>30e6)return toast('Fotka je moc velká (max. 30 MB).');
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{if(S.crop?.url)URL.revokeObjectURL(S.crop.url);S.crop={img,url,zoom:1,ox:0,oy:0,for:forId};render()};
+  img.onerror=()=>{URL.revokeObjectURL(url);toast('Tenhle formát fotky neumím přečíst. Zkus JPG nebo PNG.')};
+  img.src=url;
+}
+let drag=null;
+document.addEventListener('pointerdown',e=>{if(e.target.id==='crop'&&S.crop){drag={x:e.clientX,y:e.clientY};e.target.setPointerCapture?.(e.pointerId)}});
+document.addEventListener('pointermove',e=>{if(!drag)return;const cv=document.getElementById('crop');if(!cv)return;const f=280/cv.clientWidth;S.crop.ox+=(e.clientX-drag.x)*f;S.crop.oy+=(e.clientY-drag.y)*f;drag={x:e.clientX,y:e.clientY};drawCrop()});
+for(const ev of['pointerup','pointercancel'])document.addEventListener(ev,()=>{drag=null});
+document.addEventListener('input',e=>{if(e.target.id==='crop-zoom'&&S.crop){S.crop.zoom=+e.target.value;drawCrop()}});
+
 function render(){
   const f=document.activeElement, fid=f&&f.id&&app.contains(f)?f.id:null;
   let sel=null;try{if(fid&&f.selectionStart!=null)sel=[f.selectionStart,f.selectionEnd]}catch(e){}
@@ -244,11 +307,12 @@ function render(){
   let h;
   if(!S.ready)h=S.loadErr?`<div class="msg">${esc(S.loadErr)} <button class="btn sm" data-act="retry">Zkusit znovu</button></div>`:'<p class="lead">Načítám rodinu…</p>';
   else if(!S.me)h=S.pub.setupNeeded?setup():login();
-  else h=({family,mine,buys,admin,person:()=>person(S.target)}[S.view]||family)();
+  else h=({family,mine,buys,admin,profile,person:()=>person(S.target)}[S.view]||family)();
   if(S.confirm)h+=`<div class="ov" role="dialog" aria-modal="true"><div class="dlg"><p style="margin:0;font-weight:700">${esc(S.confirm.text)}</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-act="confirm-no">Zpět</button><button class="btn pri" data-act="confirm-yes">Ano, odebrat</button></div></div></div>`;
   app.innerHTML=h;
   if(fid){const e=document.getElementById(fid);if(e){e.focus();try{sel&&e.setSelectionRange(...sel)}catch(x){}}}
   if(S.confirm)app.querySelector('[data-act=confirm-yes]')?.focus();
+  drawCrop();
 }
 let raf=0;const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
 const ask=(text,fn)=>{S.confirm={text,fn};render()};
@@ -257,7 +321,7 @@ const ask=(text,fn)=>{S.confirm={text,fn};render()};
 async function act(a,d){
   switch(a){
   case 'retry':S.loadErr='';render();boot();break;
-  case 'nav':S.view=d.v;S.target=d.id||null;S.editing=null;render();scrollTo(0,0);break;
+  case 'nav':if(S.crop){URL.revokeObjectURL(S.crop.url);S.crop=null}S.view=d.v;S.target=d.id||null;S.editing=null;render();scrollTo(0,0);break;
   case 'pick':S.pinFor=d.id;S.pinErr='';delete S.drafts.pin;render();document.getElementById('pin')?.focus();break;
   case 'unpick':S.pinFor=null;render();break;
   case 'login':{
@@ -289,6 +353,17 @@ async function act(a,d){
   case 'add-member':{const n=g('nm-name'),p=g('nm-pin');if(!n)return toast('Napiš jméno.');if(!/^\d{4,6}$/.test(p))return toast('PIN má mít 4 až 6 číslic.');
     if(await w('POST','/api/members',{name:n,pin:p,managedBy:S.drafts['nm-mgr']||'',admin:!!S.drafts['nm-admin']})){clr('nm-');render();toast(n+' je v rodině.')}break}
   case 'del-member':{const m=S.members[d.id];if(!m)return;ask(`Odebrat ${m.name} z rodiny? Smaže se i jeho/její seznam a zabrané dárky.`,()=>w('DELETE','/api/members/'+encodeURIComponent(d.id)));break}
+  case 'photo-cancel':URL.revokeObjectURL(S.crop.url);S.crop=null;render();break;
+  case 'photo-save':{
+    const cv=document.createElement('canvas');cv.width=cv.height=320;paintCrop(cv.getContext('2d'),320);
+    let data=cv.toDataURL('image/webp',.86);if(!data.startsWith('data:image/webp'))data=cv.toDataURL('image/jpeg',.88);
+    if(await w('PATCH','/api/profile/'+encodeURIComponent(d.id),{photo:data})){URL.revokeObjectURL(S.crop.url);S.crop=null;render();toast('Fotka uložena.')}break}
+  case 'photo-del':ask('Odebrat fotku z profilu?',async()=>{if(await w('PATCH','/api/profile/'+encodeURIComponent(d.id),{photo:null}))toast('Fotka odebrána.')});break;
+  case 'pf-name':{const n=g('pf-name-'+d.id);if(!n)return toast('Jméno nesmí být prázdné.');if(await w('PATCH','/api/profile/'+encodeURIComponent(d.id),{name:n})){clr('pf-name-');render();toast('Jméno uloženo.')}break}
+  case 'pf-pin':{const self=d.id===S.me,nw=g('pf-new'),nw2=g('pf-new2');
+    if(!/^\d{4,6}$/.test(nw))return toast('Nový PIN má mít 4 až 6 číslic.');if(nw!==nw2)return toast('Nové PINy se neshodují.');
+    const body={pin:nw};if(self)body.currentPin=g('pf-cur');
+    const ok=await w('PATCH','/api/profile/'+encodeURIComponent(d.id),body);clr('pf-cur');clr('pf-new');render();if(ok)toast('PIN změněn.');break}
   case 'confirm-no':S.confirm=null;render();break;
   case 'confirm-yes':{const fn=S.confirm?.fn;S.confirm=null;render();if(fn)await fn();break}
   }
@@ -306,7 +381,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;if(f.dataset.act)act(f.dataset.act,f.dataset)});
 const keep=e=>{const t=e.target;if(t.id&&app.contains(t))S.drafts[t.id]=t.type==='checkbox'?t.checked:t.value};
 document.addEventListener('input',keep);
-document.addEventListener('change',e=>{keep(e);if(e.target.dataset?.chg)chg(e.target.dataset.chg,e.target)});
+document.addEventListener('change',e=>{if(e.target.id==='photo-file'){loadPhoto(e.target.files?.[0],e.target.dataset.id);e.target.value='';return}keep(e);if(e.target.dataset?.chg)chg(e.target.dataset.chg,e.target)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.confirm){S.confirm=null;render()}});
 
 /* ---------- start + průběžné obnovování ---------- */

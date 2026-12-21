@@ -25,6 +25,12 @@ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, member TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 `);
 
+if (!db.prepare("SELECT 1 FROM pragma_table_info('members') WHERE name='photo'").get()) db.exec("ALTER TABLE members ADD COLUMN photo TEXT DEFAULT ''");
+const PHOTO_DIR = path.join(DATA_DIR, 'photos');
+fs.mkdirSync(PHOTO_DIR, { recursive: true });
+const photoUrl = (f) => f ? '/photos/' + f : '';
+const removePhoto = (f) => { if (f && /^[\w-]+\.(webp|jpg)$/.test(f)) fs.rm(path.join(PHOTO_DIR, f), () => {}); };
+
 const q = (sql) => db.prepare(sql);
 const all = (sql, ...a) => q(sql).all(...a);
 const one = (sql, ...a) => q(sql).get(...a);
@@ -70,8 +76,8 @@ const notFound = () => { throw new HttpError(404, 'Nenalezeno.'); };
 // ---------- stav viditelný pro konkrétního člověka ----------
 function stateFor(me) {
   const rev = revealed();
-  const members = all('SELECT id,name,color,admin,managed_by,created FROM members ORDER BY created')
-    .map(m => ({ id: m.id, name: m.name, color: m.color, admin: !!m.admin, managedBy: m.managed_by || '' }));
+  const members = all('SELECT id,name,color,admin,managed_by,photo,created FROM members ORDER BY created')
+    .map(m => ({ id: m.id, name: m.name, color: m.color, photo: photoUrl(m.photo), admin: !!m.admin, managedBy: m.managed_by || '' }));
   const myClaimItems = new Set(all('SELECT item FROM claims WHERE member=?', me.id).map(r => r.item));
   const items = all('SELECT * FROM items ORDER BY prio, created').filter(i => {
     if (i.owner === me.id) return !i.removed && (!i.secret || rev);   // u sebe: žádné tajné nápady ani stažené
@@ -106,7 +112,7 @@ const route = (method, pattern, auth, fn) => routes.push({ method, re: new RegEx
 
 route('GET', '/api/public', false, () => ({
   setupNeeded: !one('SELECT 1 FROM members LIMIT 1'),
-  members: all('SELECT id,name,color FROM members ORDER BY created'),
+  members: all('SELECT id,name,color,photo FROM members ORDER BY created').map(m => ({ ...m, photo: photoUrl(m.photo) })),
 }));
 
 route('POST', '/api/setup', false, ({ body, req, res }) => {
@@ -254,12 +260,41 @@ route('PATCH', '/api/members/:id', true, ({ me, body, p }) => {
   bump(); return { ok: true };
 });
 
+route('PATCH', '/api/profile/:id', true, ({ me, body, p }) => {
+  const m = member(p.id); if (!m) notFound();
+  const self = m.id === me.id;
+  if (!self && !me.admin) forbid('Profil může upravit jen jeho majitel nebo správce rodiny.');
+  if (body.name !== undefined) { const n = clean(body.name, 60); if (!n) bad('Jméno nesmí být prázdné.'); run('UPDATE members SET name=? WHERE id=?', n, m.id); }
+  if (body.pin !== undefined) {
+    if (!validPin(body.pin)) bad('Nový PIN má mít 4 až 6 číslic.');
+    if (self && !checkPin(String(body.currentPin || ''), m.pin_hash)) bad('Současný PIN nesedí.');
+    run('UPDATE members SET pin_hash=? WHERE id=?', hashPin(String(body.pin)), m.id);
+    if (!self) run('DELETE FROM sessions WHERE member=?', m.id);
+  }
+  if (body.photo !== undefined) {
+    let file = '';
+    if (body.photo) {
+      const mm = /^data:image\/(webp|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.photo));
+      if (!mm) bad('Fotka má neplatný formát.');
+      const buf = Buffer.from(mm[2], 'base64');
+      const isWebp = buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP';
+      const isJpg = buf[0] === 0xff && buf[1] === 0xd8;
+      if (!(isWebp || isJpg) || buf.length > 400e3) bad('Fotku se nepodařilo uložit, zkus jinou.');
+      file = m.id + '-' + crypto.randomBytes(6).toString('hex') + (isWebp ? '.webp' : '.jpg');
+      fs.writeFileSync(path.join(PHOTO_DIR, file), buf);
+    }
+    run('UPDATE members SET photo=? WHERE id=?', file, m.id);
+    removePhoto(m.photo);
+  }
+  bump(); return { ok: true };
+});
+
 route('DELETE', '/api/members/:id', true, ({ me, p }) => {
   needAdmin(me);
   const m = member(p.id); if (!m) notFound(); if (m.id === me.id) bad('Sám sebe odebrat nemůžeš.');
   tx(() => {
     run("UPDATE members SET managed_by='' WHERE managed_by=?", m.id);
-    run('DELETE FROM members WHERE id=?', m.id);           // přání, rezervace, poznámky a session smaže kaskáda
+    run('DELETE FROM members WHERE id=?', m.id); removePhoto(m.photo);           // přání, rezervace, poznámky a session smaže kaskáda
     // stažená přání, na která už nikdo nemá rezervaci, uklidíme
     run('DELETE FROM items WHERE removed=1 AND id NOT IN (SELECT item FROM claims)');
   });
@@ -295,6 +330,11 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/healthz') { res.writeHead(200); return res.end('ok'); }
   if (url.pathname === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('User-agent: *\nDisallow: /\n'); }
+  const ph = /^\/photos\/([\w-]+\.(webp|jpg))$/.exec(url.pathname);
+  if (ph) return fs.readFile(path.join(PHOTO_DIR, ph[1]), (err, buf) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': ph[2] === 'webp' ? 'image/webp' : 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' }); res.end(buf);
+  });
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url.pathname);
 
   const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
@@ -305,7 +345,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.headers['x-vanoce'] !== '1') return send(403, { error: 'Neplatný požadavek.' });
     let body = {};
     if (req.method !== 'GET') {
-      let raw = ''; for await (const ch of req) { raw += ch; if (raw.length > 64e3) return send(413, { error: 'Příliš velký požadavek.' }); }
+      let raw = ''; for await (const ch of req) { raw += ch; if (raw.length > 700e3) return send(413, { error: 'Příliš velký požadavek.' }); }
       try { body = raw ? JSON.parse(raw) : {}; } catch { return send(400, { error: 'Neplatná data.' }); }
       if (typeof body !== 'object' || body === null) body = {};
     }

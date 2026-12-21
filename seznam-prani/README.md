@@ -16,7 +16,8 @@ Health check běží na `/healthz` (už je v Dockerfile).
 ## Data a zálohy
 
 - Databáze: `/data/vanoce.db`
-- Server dělá denně zálohu do `/data/backups/` a nechává posledních 14 dní.
+- Profilové fotky: `/data/photos/` (zmenšené na 320 × 320 px, desítky kB na fotku)
+- Server dělá denně zálohu databáze do `/data/backups/` a nechává posledních 14 dní. Fotky leží na stejném volume, při záloze celého `/data` jsou v ní.
 - Obnova: zastav aplikaci, přepiš `vanoce.db` vybranou zálohou a pusť ji znovu.
 
 ## Bezpečnost
