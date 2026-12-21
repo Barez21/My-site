@@ -12,6 +12,8 @@ const col=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#888';
 const pubMember=id=>S.pub.members.find(m=>m.id===id);
 const nm=id=>S.members[id]?.name||pubMember(id)?.name||'někdo';
 let bid=0;
+const hslHex=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return'#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')};
+const hexHue=hex=>{const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||'');if(!m)return 0;const [r,g,b]=m.slice(1).map(x=>parseInt(x,16)/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d)return 0;let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return Math.round((h*60+360)%360)};
 const okPhoto=u=>typeof u==='string'&&(/^\/photos\/[\w-]+\.(webp|jpg)$/.test(u)||/^data:image\/(webp|jpeg);base64,/.test(u));
 const bauble=(id,size=40,photo)=>{const m=S.members[id]||pubMember(id),c=col(m?.color),L=esc(((m?.name||'?').trim()[0]||'?').toUpperCase());
   const ph=photo!==undefined?photo:m?.photo;
@@ -121,7 +123,7 @@ function setup(){
 }
 
 function tree(){
-  const ml=memberList();
+  const ml=memberList().sort((x,y)=>(y.id===S.me)-(x.id===S.me));   // přihlášený vždy na nejvyšší kouli
   const claimed=list(S.items).filter(i=>i.owner!==S.me&&!i.removed&&claimsOf(i.id).length);
   const hs=[30,18,40,26,22,36,16,32,24,20,38,28];
   const pos=FX.slots(Math.min(ml.length,21));
@@ -260,7 +262,7 @@ function admin(){
     <div class="ctl">
       <label>Seznam spravuje<select class="in" id="mgr-${esc(m.id)}" data-chg="mgr" data-id="${esc(m.id)}">${mgrOpts(m.managedBy||'',m.id)}</select></label>
       <form class="pinrow" data-act="reset-pin" data-id="${esc(m.id)}"><input class="in" id="rp-${esc(m.id)}" type="password" inputmode="numeric" maxlength="6" placeholder="nový PIN" aria-label="Nový PIN pro ${esc(m.name)}" autocomplete="new-password"><button class="btn" type="submit">Změnit PIN</button></form>
-      <div class="row"><button class="btn sm" data-act="nav" data-v="profile" data-id="${esc(m.id)}">Profil a fotka</button><label class="chk"><input type="checkbox" id="adm-${esc(m.id)}" data-chg="admin" data-id="${esc(m.id)}"${m.admin?' checked':''}> Správce</label>${m.id!==S.me?`<button class="btn ghost danger" data-act="del-member" data-id="${esc(m.id)}">Odebrat člena</button>`:''}</div>
+      <div class="row"><button class="btn sm" data-act="nav" data-v="profile" data-id="${esc(m.id)}">Profil, barva a fotka</button><label class="chk"><input type="checkbox" id="adm-${esc(m.id)}" data-chg="admin" data-id="${esc(m.id)}"${m.admin?' checked':''}> Správce</label>${m.id!==S.me?`<button class="btn ghost danger" data-act="del-member" data-id="${esc(m.id)}">Odebrat člena</button>`:''}</div>
     </div></div>`).join('')}</div>
   <h3>Přidat člena</h3>
   <form class="form" data-act="add-member">
@@ -295,6 +297,19 @@ function profile(){
   <div class="pf">
     <section class="card pf-photo"><h3>Fotka</h3>${photo}</section>
     <div class="pf-side">
+      <section class="card"><h3>Barva ozdoby</h3>
+        <div class="colorpick">
+          <div class="cp-prev" id="cp-prev">${bauble(id,96)}</div>
+          <div class="cp-ctl">
+            <label>Odstín<input type="range" class="hue" id="cp-hue" min="0" max="359" step="1" value="${S.pick?.id===id?S.pick.h:hexHue(m.color)}" data-id="${iid}"></label>
+            <div class="row">
+              ${[0,25,45,140,175,210,265,320].map(h=>`<button class="sw" type="button" style="background:${hslHex(h,62,42)}" data-act="cp-preset" data-id="${iid}" data-h="${h}" aria-label="Odstín ${h}°"></button>`).join('')}
+              <label class="cp-any" title="Úplně libovolná barva">Vlastní<input type="color" id="cp-any" data-id="${iid}" value="${esc(S.pick?.id===id?S.pick.hex:m.color)}"></label>
+            </div>
+            <div class="row"><button class="btn pri" type="button" data-act="cp-save" data-id="${iid}">Uložit barvu</button><button class="btn ghost" type="button" data-act="cp-reset"${S.pick?.id===id?'':' hidden'}>Vrátit</button></div>
+          </div>
+        </div>
+      </section>
       <form class="card" data-act="pf-name" data-id="${iid}"><h3>Jméno</h3>
         <label>Jak se má zobrazovat<input class="in" id="pf-name-${iid}" value="${esc(dv('pf-name-'+id,m.name))}" maxlength="60" autocomplete="off"></label>
         <div><button class="btn pri" type="submit">Uložit jméno</button></div></form>
@@ -330,7 +345,16 @@ let drag=null;
 document.addEventListener('pointerdown',e=>{if(e.target.id==='crop'&&S.crop){drag={x:e.clientX,y:e.clientY};e.target.setPointerCapture?.(e.pointerId)}});
 document.addEventListener('pointermove',e=>{if(!drag)return;const cv=document.getElementById('crop');if(!cv)return;const f=280/cv.clientWidth;S.crop.ox+=(e.clientX-drag.x)*f;S.crop.oy+=(e.clientY-drag.y)*f;drag={x:e.clientX,y:e.clientY};drawCrop()});
 for(const ev of['pointerup','pointercancel'])document.addEventListener(ev,()=>{drag=null});
-document.addEventListener('input',e=>{if(e.target.id==='crop-zoom'&&S.crop){S.crop.zoom=+e.target.value;drawCrop()}});
+document.addEventListener('input',e=>{if(e.target.id==='crop-zoom'&&S.crop){S.crop.zoom=+e.target.value;drawCrop()}
+  if(e.target.id==='cp-hue'){const h=+e.target.value;setPick(e.target.dataset.id,h,hslHex(h,62,42))}
+  if(e.target.id==='cp-any'){setPick(e.target.dataset.id,hexHue(e.target.value),e.target.value)}});
+function setPick(id,h,hex){
+  S.pick={id,h,hex};const m=S.members[id];if(!m)return;
+  const prev=document.getElementById('cp-prev');if(prev){const keep=m.color;m.color=hex;prev.innerHTML=bauble(id,96);m.color=keep}
+  const any=document.getElementById('cp-any');if(any&&any!==document.activeElement)any.value=hex;
+  const rs=document.querySelector('[data-act=cp-reset]');if(rs)rs.hidden=false;
+  const hu=document.getElementById('cp-hue');if(hu&&hu!==document.activeElement)hu.value=h;
+}
 
 function render(){
   const f=document.activeElement, fid=f&&f.id&&app.contains(f)?f.id:null;
@@ -355,7 +379,7 @@ async function act(a,d){
   switch(a){
   case 'retry':S.loadErr='';render();boot();break;
   case 'sound':{const on=FX.toggleSound();nav();toast(on?'Zvuky zapnuté.':'Zvuky vypnuté.');break}
-  case 'nav':if(S.crop){URL.revokeObjectURL(S.crop.url);S.crop=null}
+  case 'nav':if(S.crop){URL.revokeObjectURL(S.crop.url);S.crop=null}S.pick=null;
     if(d.v==='person'&&S.view==='family'&&S.members[d.id]){FX.unwrap(col(S.members[d.id].color));S.rise=true}
     S.view=d.v;S.target=d.id||null;S.editing=null;render();scrollTo(0,0);break;
   case 'pick':{
@@ -404,6 +428,9 @@ async function act(a,d){
     if(!/^\d{4,6}$/.test(nw))return toast('Nový PIN má mít 4 až 6 číslic.');if(nw!==nw2)return toast('Nové PINy se neshodují.');
     const body={pin:nw};if(self)body.currentPin=g('pf-cur');
     const ok=await w('PATCH','/api/profile/'+encodeURIComponent(d.id),body);clr('pf-cur');clr('pf-new');render();if(ok)toast('PIN změněn.');break}
+  case 'cp-preset':setPick(d.id,+d.h,hslHex(+d.h,62,42));break;
+  case 'cp-reset':S.pick=null;render();break;
+  case 'cp-save':{if(!S.pick||S.pick.id!==d.id)return toast('Nejdřív vyber barvu.');if(await w('PATCH','/api/profile/'+encodeURIComponent(d.id),{color:S.pick.hex})){S.pick=null;render();toast('Barva uložena.')}break}
   case 'confirm-no':S.confirm=null;render();break;
   case 'confirm-yes':{const fn=S.confirm?.fn;S.confirm=null;render();if(fn)await fn();break}
   }

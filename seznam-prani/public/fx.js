@@ -111,6 +111,59 @@ window.FX = (() => {
     return out;
   }
 
+  /* Hvězda na špičku: broušená zlatá hvězda z 10 plošek nasvícených podle úhlu ke světlu */
+  function starSvg() {
+    const cx = 300, cy = 61, Ro = 44, Ri = 18.5, H = 16, Hi = 3;
+    const L = [-.5, -.62, .6], ll = Math.hypot(...L), Ld = L.map(v => v / ll);
+    const pt = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    const out = [], inn = [];
+    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5; out.push(pt(Ro, a)); inn.push(pt(Ri, a + Math.PI / 5)); }
+    const gold = (b) => {                      // jas 0–1 → barva zlata
+      const stops = [[0, [92, 56, 10]], [.35, [176, 120, 32]], [.6, [226, 172, 66]], [.8, [246, 214, 128]], [1, [255, 248, 222]]];
+      for (let i = 1; i < stops.length; i++) if (b <= stops[i][0]) {
+        const [a0, c0] = stops[i - 1], [a1, c1] = stops[i], t = (b - a0) / (a1 - a0);
+        return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * t)).join(',')})`;
+      }
+      return 'rgb(255,248,222)';
+    };
+    let facets = '', defs = '', k = 0;
+    const tri = (A, B, Cz) => {                // A,B v rovině (z), střed zvednutý
+      const P0 = [cx, cy, H], P1 = [A[0], A[1], A[2]], P2 = [B[0], B[1], B[2]];
+      const u = P1.map((v, i) => v - P0[i]), v = P2.map((w, i) => w - P0[i]);
+      let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      if (n[2] < 0) n = n.map(x => -x);
+      const nl = Math.hypot(...n); n = n.map(x => x / nl);
+      const d = Math.max(0, n[0] * Ld[0] + n[1] * Ld[1] + n[2] * Ld[2]);
+      const b = Math.min(1, .12 + d * .98);
+      const id = 'sf' + (k++), ex = (A[0] + B[0]) / 2, ey = (A[1] + B[1]) / 2;
+      defs += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"><stop offset="0" stop-color="${gold(Math.min(1, b + .14))}"/><stop offset="1" stop-color="${gold(Math.max(0, b - .12))}"/></linearGradient>`;
+      facets += `<path d="M${cx} ${cy} L${A[0].toFixed(1)} ${A[1].toFixed(1)} L${B[0].toFixed(1)} ${B[1].toFixed(1)}Z" fill="url(#${id})"/>`;
+    };
+    for (let i = 0; i < 5; i++) {
+      const P = [...out[i], 0], Qa = [...inn[i], Hi], Qb = [...inn[(i + 4) % 5], Hi];
+      tri(Qb, P); tri(P, Qa);
+    }
+    const ridges = out.map(([x, y]) => `M${cx} ${cy}L${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+    const valleys = inn.map(([x, y]) => `M${cx} ${cy}L${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+    const outline = 'M' + out.map((p, i) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}L${inn[i][0].toFixed(1)} ${inn[i][1].toFixed(1)}`).join('L') + 'Z';
+    const glint = (x, y, s, dl) => `<path class="glint" style="--gd:${dl}s" transform="translate(${x} ${y}) scale(${s})" d="M0 -9 C1 -2 2 -1 9 0 C2 1 1 2 0 9 C-1 2 -2 1 -9 0 C-2 -1 -1 -2 0 -9Z" fill="#fffef4"/>`;
+    return `<defs>${defs}
+        <radialGradient id="sglow"><stop offset="0" stop-color="#fff4cf" stop-opacity=".75"/><stop offset=".35" stop-color="#ffd977" stop-opacity=".28"/><stop offset="1" stop-color="#ffcf5c" stop-opacity="0"/></radialGradient>
+        <filter id="sblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2"/></filter>
+        <filter id="sshadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#000" flood-opacity=".45"/></filter></defs>
+      <circle class="star-glow" cx="${cx}" cy="${cy + 2}" r="86" fill="url(#sglow)"/>
+      <g filter="url(#sshadow)">
+        <path d="${outline}" fill="#6b440c" transform="translate(${cx} ${cy}) scale(1.05) translate(${-cx} ${-cy})"/>
+        ${facets}
+        <path d="${ridges}" stroke="#fff7d6" stroke-opacity=".55" stroke-width="1" fill="none"/>
+        <path d="${valleys}" stroke="#5a3a08" stroke-opacity=".45" stroke-width="1" fill="none"/>
+        <path d="${outline}" fill="none" stroke="#7a4f12" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="${outline}" fill="none" stroke="#fff3c6" stroke-opacity=".35" stroke-width=".8" stroke-linejoin="round" transform="translate(${cx} ${cy}) scale(.93) translate(${-cx} ${-cy})"/>
+        <ellipse cx="${cx - 11}" cy="${cy - 14}" rx="5" ry="2.2" transform="rotate(-35 ${cx - 11} ${cy - 14})" fill="#fff" opacity=".75" filter="url(#sblur)"/>
+      </g>
+      ${glint(cx - 13, cy - 15, .9, 0)}${glint(cx + 29, cy - 8, .55, 1.3)}${glint(cx - 20, cy + 22, .5, 2.4)}${glint(cx + 2, cy - 38, .45, 3.1)}`;
+  }
+
   /* Strom: namalovaný obrázek z jehliček (tree.webp) + živá světýlka a hvězda přes něj */
   function treeSvg() {
     // světýlka: volně navinuté řetězy (šikmé oblouky), nepravidelné rozestupy a mírný rozptyl
@@ -156,10 +209,7 @@ window.FX = (() => {
         <radialGradient id="glow"><stop offset="0" stop-color="#fff3c4" stop-opacity=".95"/><stop offset=".4" stop-color="#ffe08a" stop-opacity=".35"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
       </defs>
       <g class="wires" fill="none" stroke="#0b140f" stroke-opacity=".35" stroke-width="1.1">${wires}</g><g class="lights">${lights}</g>
-      <circle class="star-glow" cx="300" cy="52" r="80" fill="url(#glow)"/>
-      <g class="rays" stroke="#ffe9a8" stroke-width="2" stroke-linecap="round" opacity=".55"><path d="M300 2v-16M300 102v16M250 52h-16M350 52h16M265 17l-11-11M335 17l11-11M265 87l-11 11M335 87l11 11"/></g>
-      <path class="star" d="M300 12 L312 41 L343 43 L319 63 L327 94 L300 77 L273 94 L281 63 L257 43 L288 41Z" fill="url(#starG)" stroke="#b9842a" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="M300 24 L306 43 L300 62 L294 43Z" fill="#fff" opacity=".35"/>
+      ${starSvg()}
     </svg>`;
   }
   function giftsSvg(colors) {

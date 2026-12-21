@@ -401,6 +401,7 @@ route('PATCH', '/api/profile/:id', true, ({ me, body, p }) => {
   const self = m.id === me.id;
   if (!self && !me.admin) forbid('Profil může upravit jen jeho majitel nebo správce rodiny.');
   if (body.name !== undefined) { const n = clean(body.name, 60); if (!n) bad('Jméno nesmí být prázdné.'); run('UPDATE members SET name=? WHERE id=?', n, m.id); }
+  if (body.color !== undefined) { if (!/^#[0-9a-f]{6}$/i.test(String(body.color))) bad('Neplatná barva.'); run('UPDATE members SET color=? WHERE id=?', String(body.color).toLowerCase(), m.id); }
   if (body.pin !== undefined) {
     if (!validPin(body.pin)) bad('Nový PIN má mít 4 až 6 číslic.');
     if (self && !checkPin(String(body.currentPin || ''), m.pin_hash)) bad('Současný PIN nesedí.');
